@@ -297,6 +297,47 @@ fn decodes_h264_profiles_cropping_and_reordered_frames() {
 }
 
 #[test]
+#[cfg(feature = "debug-formats")]
+fn decodes_h264_nonzero_left_and_top_crop() {
+    let files = fixtures();
+    let (reference, reference_duration) = decode_frames(&files, "h264-baseline.mp4");
+    // Same encoded pictures, with the SPS additionally cropping four luma
+    // samples from both the left and top. Chroma offsets are two samples.
+    let (frames, duration) = decode_frames(&files, "h264-left-top-crop.mp4");
+    assert_eq!(frames.len(), 8);
+    assert_eq!(frames.len(), reference.len());
+    assert!((duration - reference_duration).abs() < 0.001);
+    for (index, (frame, reference)) in frames.iter().zip(&reference).enumerate() {
+        assert!((frame.pts - reference.pts).abs() < 0.001);
+        assert_eq!(frame.image.dimensions(), (62, 46));
+        assert_eq!(reference.image.dimensions(), (66, 50));
+        assert_eq!(frame.image.range, reference.image.range);
+        assert_eq!(frame.image.matrix, reference.image.matrix);
+        for (plane_index, (plane, reference)) in frame
+            .image
+            .planes
+            .iter()
+            .zip(&reference.image.planes)
+            .enumerate()
+        {
+            let offset = if plane_index == 0 { 4 } else { 2 };
+            let width = usize::try_from(plane.width).unwrap();
+            let stride = usize::try_from(plane.stride).unwrap();
+            let reference_stride = usize::try_from(reference.stride).unwrap();
+            for row in 0..usize::try_from(plane.height).unwrap() {
+                let start = row * stride;
+                let reference_start = (row + offset) * reference_stride + offset;
+                assert_eq!(
+                    &plane.data[start..start + width],
+                    &reference.data[reference_start..reference_start + width],
+                    "frame {index}, plane {plane_index}, row {row}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn end_event_waits_for_last_frame_duration_and_fires_once() {
     let now = Instant::now();
     let (sender, receiver) = channel(QUEUE_AHEAD);

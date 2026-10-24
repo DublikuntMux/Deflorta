@@ -18,7 +18,7 @@ game-authoring guides, API references, and engine design notes.
 
 ## Quick start
 
-Install Rust through rustup, Python 3.11+, clang/libclang, NASM, and on Linux the
+Install Rust through rustup, Python 3.11+, clang, NASM, and on Linux the
 Speech Dispatcher development library (such as `libspeechd-dev`). The repository
 selects nightly Rust. Clone with `--recursive`, or run
 `git submodule update --init`, to fetch the vendored libvpx decoder.
@@ -43,7 +43,7 @@ the CLI needs its adjacent runtimes and templates. `game/main.js` is the full de
 
 ## Build the documentation
 
-With Python 3.11+:
+With Python 3.13+:
 
 ```sh
 python3 -m venv docs/.venv
@@ -54,16 +54,6 @@ docs/.venv/bin/python -m sphinx -b html -n -W --keep-going docs docs/_build/html
 Open `docs/_build/html/index.html`, or follow the
 [documentation build guide](docs/documentation.rst) for serving, Windows commands,
 and link checks. The site uses Sphinx with the Furo theme.
-
-## Automated releases
-
-Push a commit titled exactly `v1.0.0` (or another `vMAJOR.MINOR.PATCH`) as the
-latest commit on the default branch. GitHub Actions builds Linux and Windows
-engine distributions with Linux, Windows, and Android export runtimes, creates
-a GitHub release with a commit changelog and checksums, and publishes the
-handbook to GitHub Pages. Set **Settings → Pages → Source** to **GitHub Actions**
-once. See the [release guide](docs/guides/engine-releases.rst) for downloads,
-verification, and retries.
 
 ## License
 

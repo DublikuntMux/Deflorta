@@ -41,9 +41,19 @@ Prepare the export tools
 
 Game export requires no Rust toolchain or NDK when the engine templates are
 already available. Install Java 17 or newer and the Android SDK, set
-``ANDROID_HOME``, and install SDK platform 36 and build-tools 36.0.0.
-The included wrapper downloads Gradle 9.4.1; the template uses Android Gradle
-Plugin 9.2.1 and Kotlin DSL.
+``ANDROID_HOME``, and install SDK platform 37.0 and build-tools 37.0.0.
+The included wrapper downloads Gradle 9.8.2; the template uses Android Gradle
+Plugin 9.4.1 and Kotlin DSL. CI runs Gradle with Java 25 LTS; the template
+continues to produce Java 17 compatible bytecode.
+
+.. code-block:: sh
+
+   sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+
+Exports compile against and target Android 17/API 37. GameActivity 4.4.2
+retains the JNI API used by ``android-activity`` 0.6.1; its bundled
+GameTextInput fixes are included without adding a separate native glue
+library.
 
 Create a debug APK
 ------------------

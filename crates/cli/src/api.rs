@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use oxc::ast::AstKind;
+use oxc::ast::StaticPropertyName;
 use oxc::ast::ast::{
     Argument, AssignmentExpression, BindingPattern, CallExpression, Expression,
     IdentifierReference, NewExpression, ObjectExpression, ObjectPropertyKind, PropertyKind,
@@ -10,6 +11,7 @@ use oxc::ast::ast::{
 use oxc::ast_visit::{Visit, walk};
 use oxc::semantic::SymbolId;
 use oxc::span::{GetSpan, Span};
+use oxc::str::JSStr;
 
 use crate::bundle::static_string;
 use crate::graph::{Graph, Module, Target};
@@ -220,7 +222,7 @@ fn argument<'b, 'a>(args: &'b [Argument<'a>], index: usize) -> Option<&'b Expres
 fn property<'b, 'a>(object: &'b ObjectExpression<'a>, key: &str) -> Option<&'b Expression<'a>> {
     object.properties.iter().find_map(|p| match p {
         ObjectPropertyKind::ObjectProperty(p)
-            if !p.computed && p.key.static_name().as_deref() == Some(key) =>
+            if !p.computed && p.key.is_specific_static_name(key) =>
         {
             Some(&p.value)
         }
@@ -360,10 +362,17 @@ impl<'a> Analyzer<'_, 'a> {
                 for option in &options.properties {
                     match option {
                         ObjectPropertyKind::ObjectProperty(p) if !p.computed => {
-                            if let (Some(name), Some(set)) =
-                                (p.key.static_name(), attributes.as_mut())
-                            {
-                                set.insert(name.into_owned());
+                            match (
+                                p.key
+                                    .static_name()
+                                    .and_then(StaticPropertyName::into_cow_str),
+                                attributes.as_mut(),
+                            ) {
+                                (Some(name), Some(set)) => {
+                                    set.insert(name.into_owned());
+                                }
+                                (None, _) => attributes = None,
+                                _ => {}
                             }
                             self.file(Some(&p.value), FileKind::Image);
                         }
@@ -674,7 +683,7 @@ impl<'a> Analyzer<'_, 'a> {
         let Some(member) = call.callee.get_inner_expression().as_member_expression() else {
             return;
         };
-        let method = member.static_property_name();
+        let method = member.static_property_name().and_then(JSStr::as_str);
         let (target, skip) =
             if method == Some("assign") && self.is_global(member.object(), "Object") {
                 let Some(target) = argument(&call.arguments, 0) else {

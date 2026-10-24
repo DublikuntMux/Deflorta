@@ -167,8 +167,9 @@ impl DevConsole {
         self.open = !self.open;
         self.focus_prompt = self.open;
         if !self.open {
-            self.context
-                .memory_mut(|memory| memory.surrender_focus(egui::Id::new("dev-console-prompt")));
+            self.context.memory_mut(|memory| {
+                memory.surrender_focus(egui::Id::unique("dev-console-prompt"));
+            });
         }
     }
 
@@ -247,7 +248,7 @@ impl DevConsole {
         let output = context.run_ui(input, |root| {
             if self.open {
                 egui::Window::new("Developer console · F12")
-                    .id(egui::Id::new("dev-console"))
+                    .id(egui::Id::unique("dev-console"))
                     .open(&mut open)
                     .default_pos([16.0, 16.0])
                     .default_size([680.0, 380.0])
@@ -255,7 +256,7 @@ impl DevConsole {
                     .show(root.ctx(), |ui| {
                         self.show_logs(ui);
                         ui.separator();
-                        let prompt_id = egui::Id::new("dev-console-prompt");
+                        let prompt_id = egui::Id::unique("dev-console-prompt");
                         let focused = ui.memory(|memory| memory.has_focus(prompt_id));
                         let submit = focused
                             && ui.input_mut(|input| {
@@ -263,29 +264,18 @@ impl DevConsole {
                             });
                         if focused && !self.command.contains('\n') {
                             if ui.input_mut(|input| {
-                                input.consume_key(egui::Modifiers::NONE, Key::ArrowUp)
+                                input.consume_key(egui::Modifiers::NONE, Key::PageUp)
                             }) {
                                 self.history_up();
                             }
                             if ui.input_mut(|input| {
-                                input.consume_key(egui::Modifiers::NONE, Key::ArrowDown)
+                                input.consume_key(egui::Modifiers::NONE, Key::PageDown)
                             }) {
                                 self.history_down();
                             }
                         }
-                        let prompt = ui.add(
-                            egui::TextEdit::multiline(&mut self.command)
-                                .id(prompt_id)
-                                .font(egui::TextStyle::Monospace)
-                                .desired_width(f32::INFINITY)
-                                .desired_rows(2)
-                                .char_limit(65_536)
-                                .return_key(Some(egui::KeyboardShortcut::new(
-                                    egui::Modifiers::SHIFT,
-                                    Key::Enter,
-                                )))
-                                .hint_text("help · accessibility · assets · unload <asset id> · stats · JavaScript…"),
-                        );
+                        let prompt = command_prompt(ui, &mut self.command)
+                            .text_edit.response.response;
                         if self.focus_prompt {
                             prompt.request_focus();
                             self.focus_prompt = false;
@@ -298,7 +288,7 @@ impl DevConsole {
                                 prompt.request_focus();
                             }
                             ui.small(
-                                "Enter: run · Shift+Enter: newline · PageUp/PageDown: history",
+                                "Enter: run · Tab: complete · Shift+Enter: newline · PageUp/PageDown: history",
                             );
                         });
                     });
@@ -490,9 +480,95 @@ fn print_report(report: &str) {
     }
 }
 
+fn command_prompt(ui: &mut egui::Ui, command: &mut String) -> egui::CompletionOutput {
+    egui::CompletionPopup::new(egui::Id::unique("dev-console-prompt"))
+        // Enter keeps its existing meaning: execute the command.
+        .accept_keys(vec![Key::Tab])
+        .show(
+            ui,
+            egui::TextEdit::multiline(command)
+                .font(egui::TextStyle::Monospace)
+                .desired_width(f32::INFINITY)
+                .desired_rows(2)
+                .char_limit(65_536)
+                .return_key(Some(egui::KeyboardShortcut::new(
+                    egui::Modifiers::SHIFT,
+                    Key::Enter,
+                )))
+                .hint_text(
+                    "help · accessibility · assets · unload <asset id> · stats · JavaScript…",
+                ),
+            |query| {
+                if !query.is_at_start() || query.word.is_empty() {
+                    return Vec::new();
+                }
+                std::iter::once(("help", "List built-in commands"))
+                    .chain(
+                        commands::Inspector::ALL
+                            .into_iter()
+                            .map(|kind| (kind.name(), kind.description())),
+                    )
+                    .chain(std::iter::once(("unload", commands::UNLOAD_HELP)))
+                    .filter(|(name, _)| name.starts_with(query.word) && *name != query.word)
+                    .map(|(name, description)| {
+                        egui::Suggestion::new(format!("{name} "))
+                            .description(description.lines().next().unwrap_or_default())
+                    })
+                    .collect()
+            },
+        )
+}
+
 impl Drop for DevConsole {
     fn drop(&mut self) {
         // A skipped/occluded final frame can still have pending texture frees.
         self.textures.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_completion_accepts_tab_and_leaves_javascript_alone() {
+        let context = egui::Context::default();
+        let prompt_id = egui::Id::unique("dev-console-prompt");
+        let mut command = "ass".to_owned();
+        let draw = |events, command: &mut String| {
+            context.memory_mut(|memory| memory.request_focus(prompt_id));
+            let mut accepted = None;
+            let mut output = context.run_ui(
+                egui::RawInput {
+                    events,
+                    ..Default::default()
+                },
+                |ui| {
+                    accepted = command_prompt(ui, command).accepted;
+                },
+            );
+            output.textures_delta.clear();
+            accepted
+        };
+        // The popup intercepts keys starting on the frame after it opens.
+        draw(Vec::new(), &mut command);
+        draw(Vec::new(), &mut command);
+        let accepted = draw(
+            vec![egui::Event::Key {
+                key: Key::Tab,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            &mut command,
+        );
+        assert!(accepted.is_some());
+        assert_eq!(command, "assets ");
+        for source in ["deflorta.store.score", "const assets = 1", "help()"] {
+            command = source.into();
+            assert!(draw(Vec::new(), &mut command).is_none());
+            assert_eq!(command, source);
+        }
     }
 }

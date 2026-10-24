@@ -207,7 +207,7 @@ impl Inspectors {
                 continue;
             }
             egui::Window::new(kind.title())
-                .id(egui::Id::new(("dev-inspector", kind.index())))
+                .id(egui::Id::unique(("dev-inspector", kind.index())))
                 .open(&mut open)
                 .default_pos([
                     40.0_f32.mul_add(kind.index().to_f32().unwrap_or(0.0), 80.0),

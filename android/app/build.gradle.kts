@@ -17,11 +17,12 @@ if (signing.values.any { !it.isNullOrEmpty() } && signing.values.any { it.isNull
 
 android {
     namespace = "org.deflorta.android"
-    compileSdk = 36
+    compileSdk = 37
+    buildToolsVersion = "37.0.0"
     defaultConfig {
         applicationId = game["applicationId"] as String
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = (game["versionCode"] as Number).toInt()
         versionName = game["versionName"] as String
         // A placeholder handles arbitrary Unicode titles without generated XML.
@@ -63,7 +64,7 @@ android {
 }
 
 dependencies {
-    // Must match android-activity 0.6.1's native glue.
-    implementation("androidx.games:games-activity:4.4.0")
+    // The 4.4 patch releases retain android-activity 0.6.1's JNI API.
+    implementation("androidx.games:games-activity:4.4.2")
     implementation("androidx.appcompat:appcompat:1.8.0")
 }

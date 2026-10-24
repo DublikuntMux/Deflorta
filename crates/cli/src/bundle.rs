@@ -13,7 +13,6 @@ use oxc::minifier::{CompressOptions, Minifier, MinifierOptions};
 use oxc::parser::Parser;
 use oxc::semantic::SymbolId;
 use oxc::span::{GetSpan, SourceType, Span};
-use oxc::str::Str;
 
 use crate::api;
 use crate::graph::{Export, Graph, Source, Target};
@@ -607,10 +606,41 @@ fn minify_module(code: &str) -> Result<String> {
 
 pub fn static_string<'a>(expression: &'a Expression<'a>) -> Option<&'a str> {
     match expression {
-        Expression::StringLiteral(s) => Some(s.value.as_str()),
+        Expression::StringLiteral(s) => s.value.as_str(),
         Expression::TemplateLiteral(t) if t.expressions.is_empty() => {
-            t.quasis.first()?.value.cooked.as_ref().map(Str::as_str)
+            t.quasis.first()?.value.cooked?.as_str()
         }
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn static_strings_preserve_unicode_and_leave_lone_surrogates_unknown() {
+        let allocator = Allocator::default();
+        for (source, expected) in [
+            (r#""hello""#, Some("hello")),
+            (r#""\uD83D\uDE00""#, Some("😀")),
+            (r"`\uD83D\uDE00`", Some("😀")),
+            (r#""\uD800""#, None),
+            (r"`\uD800`", None),
+            (r#""\\ud800""#, Some(r"\ud800")),
+        ] {
+            // Parentheses keep string literals out of the directive prologue.
+            let expression_source = format!("({source})");
+            let parsed = Parser::new(&allocator, &expression_source, SourceType::mjs()).parse();
+            assert!(parsed.diagnostics.is_empty(), "{source}");
+            let Statement::ExpressionStatement(statement) = &parsed.program.body[0] else {
+                panic!("expected an expression: {source}");
+            };
+            assert_eq!(
+                static_string(statement.expression.get_inner_expression()),
+                expected,
+                "{source}"
+            );
+        }
     }
 }

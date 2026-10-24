@@ -59,8 +59,10 @@ To run the launcher directly during engine development, bundle the game first:
    dist/deflorta bundle game
    cargo run -p deflorta-launcher-desktop -- game/build/game.dm
 
-Enter runs a command, Shift+Enter inserts a line break, and Up/Down browse
-command history. Results and exceptions appear in the log.
+Enter runs a command and Shift+Enter inserts a line break. Type the beginning
+of a built-in command, use Up/Down to select a suggestion, and press Tab to
+complete it. PageUp/PageDown browse command history. Results and exceptions
+appear in the log.
 
 .. list-table:: Diagnostic commands
    :header-rows: 1

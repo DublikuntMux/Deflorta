@@ -9,7 +9,7 @@ decoded.
 Install the documentation tools
 -------------------------------
 
-Use Python 3.11 or newer. From the repository root:
+Use Python 3.13 or newer; CI uses Python 3.15. From the repository root:
 
 .. code-block:: sh
 
@@ -20,8 +20,13 @@ If you use uv, the equivalent setup is:
 
 .. code-block:: sh
 
-   uv venv docs/.venv --python 3.12
+   uv venv docs/.venv --python 3.15
    uv pip install --python docs/.venv/bin/python -r docs/requirements.txt
+
+The tools use Sphinx 9.2 and Furo's Sphinx 9 support. Kroki 1.3.0 still
+imports ``pkg_resources``, so ``setuptools<82`` remains required until Kroki
+removes that import. A newer setuptools installation makes the extension
+fail to load.
 
 Build and browse
 ----------------

@@ -3,8 +3,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use anyhow::{Context, Result, bail};
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{
-    Declaration, ExportDefaultDeclarationKind, IdentifierReference, ImportDeclarationSpecifier,
-    ModuleExportName, Program, Statement,
+    Declaration, ExportDefaultDeclarationKind, IdentifierReference, ImportDeclaration,
+    ImportDeclarationSpecifier, ModuleExportName, Program, Statement, StringLiteral,
 };
 use oxc::parser::Parser;
 use oxc::semantic::{Semantic, SemanticBuilder, SymbolId};
@@ -214,7 +214,9 @@ impl<'a> Graph<'a> {
             stars: Vec::new(),
             links: HashMap::new(),
         };
-        collect_module_syntax(&mut module, &mut self.report);
+        if !module.broken {
+            collect_module_syntax(&mut module, &mut self.report);
+        }
         self.modules.push(module);
     }
 
@@ -422,43 +424,58 @@ fn export_name(name: &ModuleExportName) -> String {
     name.name().to_string()
 }
 
-fn request(module: &mut Module, specifier: &str, span: Span) -> usize {
+fn request(module: &mut Module, source: &StringLiteral<'_>, report: &mut Report) -> Option<usize> {
+    let Some(specifier) = source.value.as_str() else {
+        report.error_at(
+            &module.id,
+            source.span,
+            "module specifiers cannot contain lone surrogates",
+        );
+        module.broken = true;
+        return None;
+    };
     module
         .requests
-        .push((specifier.to_owned(), span, Source::Missing));
-    module.requests.len() - 1
+        .push((specifier.to_owned(), source.span, Source::Missing));
+    Some(module.requests.len() - 1)
+}
+
+fn collect_import(module: &mut Module, decl: &ImportDeclaration<'_>, report: &mut Report) {
+    let Some(r) = request(module, &decl.source, report) else {
+        return;
+    };
+    for specifier in decl.specifiers.iter().flatten() {
+        let (local, name) = match specifier {
+            ImportDeclarationSpecifier::ImportSpecifier(s) => {
+                (&s.local, ImportName::Name(export_name(&s.imported)))
+            }
+            ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => {
+                (&s.local, ImportName::Name("default".into()))
+            }
+            ImportDeclarationSpecifier::ImportNamespaceSpecifier(s) => {
+                (&s.local, ImportName::Namespace)
+            }
+        };
+        module.imports.insert(
+            local.symbol_id(),
+            Import {
+                request: r,
+                name,
+                span: specifier.span(),
+            },
+        );
+    }
 }
 
 fn collect_module_syntax(module: &mut Module, report: &mut Report) {
     let program = module.program;
     for statement in &program.body {
         match statement {
-            Statement::ImportDeclaration(decl) => {
-                let r = request(module, decl.source.value.as_str(), decl.source.span);
-                for specifier in decl.specifiers.iter().flatten() {
-                    let (local, name) = match specifier {
-                        ImportDeclarationSpecifier::ImportSpecifier(s) => {
-                            (&s.local, ImportName::Name(export_name(&s.imported)))
-                        }
-                        ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => {
-                            (&s.local, ImportName::Name("default".into()))
-                        }
-                        ImportDeclarationSpecifier::ImportNamespaceSpecifier(s) => {
-                            (&s.local, ImportName::Namespace)
-                        }
-                    };
-                    module.imports.insert(
-                        local.symbol_id(),
-                        Import {
-                            request: r,
-                            name,
-                            span: specifier.span(),
-                        },
-                    );
-                }
-            }
+            Statement::ImportDeclaration(decl) => collect_import(module, decl, report),
             Statement::ExportFromDeclaration(decl) => {
-                let r = request(module, decl.source.value.as_str(), decl.source.span);
+                let Some(r) = request(module, &decl.source, report) else {
+                    continue;
+                };
                 for spec in &decl.specifiers {
                     module.exports.insert(
                         export_name(&spec.exported),
@@ -510,7 +527,9 @@ fn collect_module_syntax(module: &mut Module, report: &mut Report) {
                 module.exports.insert("default".into(), export);
             }
             Statement::ExportAllDeclaration(decl) => {
-                let r = request(module, decl.source.value.as_str(), decl.source.span);
+                let Some(r) = request(module, &decl.source, report) else {
+                    continue;
+                };
                 match &decl.exported {
                     Some(name) => {
                         module.exports.insert(
@@ -567,4 +586,33 @@ pub fn builtin_exports() -> Result<HashMap<String, HashSet<String>>> {
         .iter()
         .map(|module| (module.id.clone(), module.exports.keys().cloned().collect()))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct SourceText<'a>(&'a str);
+
+    impl Loader for SourceText<'_> {
+        fn load(&self, id: &str) -> Result<String> {
+            assert_eq!(id, "main.js", "invalid module names must not be loaded");
+            Ok(self.0.to_owned())
+        }
+    }
+
+    #[test]
+    fn lone_surrogates_in_module_names_produce_diagnostics() {
+        let allocator = Allocator::default();
+        for source in [
+            r#"import value from "\uD800";"#,
+            r#"export { value } from "\uD800";"#,
+            r#"export * from "\uD800";"#,
+            r#"const value = 1; export { value as "\uD800" };"#,
+        ] {
+            let graph = Graph::build(&allocator, &SourceText(source), &["main.js"]);
+            assert!(graph.report.has_errors(), "{source}");
+            assert!(graph.modules[0].broken, "{source}");
+        }
+    }
 }

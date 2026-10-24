@@ -103,9 +103,6 @@ impl Ui {
             .filter_map(|n| n.layout_id)
             .filter(|id| !retained.contains(id))
         {
-            // Taffy's remove() does not release the user context itself.
-            tree.set_node_context(id, None)
-                .expect("release layout context");
             tree.remove(id).expect("remove layout node");
             self.layout_dirty = true;
         }
@@ -212,6 +209,9 @@ impl Ui {
         py: f32,
     ) {
         let Ok(layout) = tree.layout(tid) else { return };
+        // Every engine node is Relative or Absolute, so an absolute node's
+        // containing block is its immediate parent even with Taffy's hoisting.
+        // Its location can therefore be accumulated just like an in-flow node's.
         let mut rect = Rect {
             x: px + layout.location.x,
             y: py + layout.location.y,
@@ -254,6 +254,9 @@ fn layout_style(node: &Node, root_size: Option<(f32, f32)>) -> tf::Style {
     if let Some((width, height)) = root_size {
         style.position = tf::Position::Relative;
         style.inset = tf::Rect::auto();
+        // The engine root fills the viewport at (0, 0). Taffy 0.15 now applies
+        // root margins, so clear them along with the root's position and size.
+        style.margin = edges_lpa(None);
         style.size = tf::Size {
             width: tf::Dimension::length(width),
             height: tf::Dimension::length(height),
@@ -488,6 +491,8 @@ fn taffy_style(s: &Style) -> tf::Style {
             _ if grid => tf::Display::Grid,
             _ => tf::Display::Flex,
         },
+        // Keep the engine's default relative positioning: Taffy's Static default
+        // ignores insets and lets absolute descendants escape to an ancestor.
         position: if s.position == Some(Position::Absolute) {
             tf::Position::Absolute
         } else {
@@ -535,8 +540,8 @@ fn taffy_style(s: &Style) -> tf::Style {
         },
         flex_grow: s.flex_grow.unwrap_or(0.0),
         flex_shrink: s.flex_shrink.unwrap_or(1.0),
-        justify_content: justify_content(s.justify_content),
-        align_items: align_items(s.align_items),
+        justify_content: justify_content(s.justify_content).unwrap_or(tf::JustifyContent::NORMAL),
+        align_items: align_items(s.align_items).unwrap_or(tf::AlignItems::NORMAL),
         align_self: align_items(s.align_self),
         grid_template_columns: tracks(s.grid_columns),
         grid_template_rows: tracks(s.grid_rows),

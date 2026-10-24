@@ -41,6 +41,10 @@ checks APK and signed AAB exports for both ABIs. Signing uses a temporary test
 key that is never included in release assets. Desktop exports are checked on
 both hosts, and Linux-to-Windows publishing is checked after assembly.
 
+CI uses Python 3.15, Java 25 LTS, Android command-line tools 23.0, and
+NASM 3.02 on Windows. LLVM 21.1.8 is the newest version supported on both
+hosts by the existing LLVM installation action.
+
 After the builds, export checks, and strict Sphinx build pass, the workflow
 creates the version tag at the triggering commit and publishes the GitHub
 release. Its changelog lists commits since the closest preceding version tag
@@ -60,7 +64,7 @@ restored before version stamping, so release numbers do not invalidate all
 dependency caches. Each commit saves an updated build cache after a successful
 job.
 
-Android SDK platform 36, build-tools 36.0.0, NDK 30.0.16248370, and the installed
+Android SDK platform 37.0, build-tools 37.0.0, NDK 30.0.16248370, and the installed
 ``cargo-ndk`` 4.1.2 tool are also cached. Java setup caches Gradle dependencies,
 wrapper distributions, and the local Gradle build cache. APK/AAB verification
 enables Gradle build caching; generated export projects and signing keys are
@@ -94,7 +98,7 @@ Extract the Android archive over an existing distribution to install its
 Linux executables are built on Ubuntu 24.04 and require compatible system
 libraries, including Speech Dispatcher, D-Bus, ALSA, and udev. On Ubuntu 24.04,
 install ``libspeechd2``, ``libdbus-1-3``, ``libasound2t64``, and ``libudev1``. Game authors using
-Android exports also need Java 17, SDK platform 36, and build-tools 36.0.0;
+Android exports also need Java 17 or newer, SDK platform 37.0, and build-tools 37.0.0;
 follow :doc:`android` for their own release signing setup. Rust and the NDK
 are not needed to export games from downloaded distributions.
 

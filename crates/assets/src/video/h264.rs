@@ -193,14 +193,6 @@ fn to_planar(frame: &oxideav_core::VideoFrame, sps: &Sps) -> Result<VideoFrame> 
     let [y, u, v] = frame.planes.as_slice() else {
         bail!("H.264 frame must contain three image planes");
     };
-    let width = sps
-        .pic_width_in_mbs()
-        .checked_mul(16)
-        .context("H.264 width overflow")?;
-    let height = sps
-        .frame_height_in_mbs()
-        .checked_mul(16)
-        .context("H.264 height overflow")?;
     let signal = sps
         .vui
         .as_ref()
@@ -219,50 +211,16 @@ fn to_planar(frame: &oxideav_core::VideoFrame, sps: &Sps) -> Result<VideoFrame> 
         Some(9) => ColorMatrix::Bt2020,
         _ => ColorMatrix::Bt601,
     };
-    let (left, top, visible_width, visible_height) = if let Some(crop) = &sps.frame_cropping {
-        let crop_y = if sps.frame_mbs_only_flag { 2 } else { 4 };
-        let left = crop.left.checked_mul(2).context("H.264 crop overflow")?;
-        let right = crop.right.checked_mul(2).context("H.264 crop overflow")?;
-        let top = crop
-            .top
-            .checked_mul(crop_y)
-            .context("H.264 crop overflow")?;
-        let bottom = crop
-            .bottom
-            .checked_mul(crop_y)
-            .context("H.264 crop overflow")?;
-        let visible_width = width
-            .checked_sub(left)
-            .and_then(|w| w.checked_sub(right))
-            .filter(|w| *w > 0)
-            .context("invalid H.264 horizontal crop")?;
-        let visible_height = height
-            .checked_sub(top)
-            .and_then(|h| h.checked_sub(bottom))
-            .filter(|h| *h > 0)
-            .context("invalid H.264 vertical crop")?;
-        (left, top, visible_width, visible_height)
-    } else {
-        (0, 0, width, height)
-    };
+    // The decoder already applies the SPS crop to all three output planes.
     VideoFrame::copy(
-        (visible_width, visible_height),
+        sps.cropped_dimensions(),
         [
-            cropped(y, left, top)?,
-            cropped(u, left / 2, top / 2)?,
-            cropped(v, left / 2, top / 2)?,
+            (&y.data, u32::try_from(y.stride)?),
+            (&u.data, u32::try_from(u.stride)?),
+            (&v.data, u32::try_from(v.stride)?),
         ],
         (true, true),
         range,
         matrix,
     )
-}
-
-fn cropped(plane: &oxideav_core::VideoPlane, left: u32, top: u32) -> Result<(&[u8], u32)> {
-    let stride = u32::try_from(plane.stride)?;
-    let offset = usize::try_from(u64::from(top) * u64::from(stride) + u64::from(left))?;
-    Ok((
-        plane.data.get(offset..).context("truncated H.264 crop")?,
-        stride,
-    ))
 }

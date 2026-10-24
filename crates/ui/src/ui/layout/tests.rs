@@ -265,3 +265,157 @@ fn tooltip_hover_updates_native_text_without_replacing_the_tree() {
     );
     assert!(!ui.layout_dirty);
 }
+
+#[test]
+fn root_styles_do_not_shift_the_viewport_or_its_absolute_overlays() {
+    let (mut ui, mut assets) = setup();
+    let now = Instant::now();
+    ui.set_config(640.0, 480.0, "");
+    let tree = serde_json::from_value(serde_json::json!({
+        "key": "root", "style": {
+            "position": "absolute", "left": 99, "top": 99,
+            "width": 1, "height": 1, "margin": { "left": 70, "top": 40 }
+        }, "children": [{
+            "key": "overlay", "style": {
+                "position": "absolute", "right": 10, "bottom": 20,
+                "width": 30, "height": 40
+            }
+        }]
+    }))
+    .unwrap();
+    commit(&mut ui, tree, &assets, now);
+    ui.draw(&mut assets, now);
+    assert_eq!(
+        ui.nodes[0].rect,
+        Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 640.0,
+            h: 480.0
+        }
+    );
+    let overlay = ui.nodes[ui.index["/root/overlay"]].rect;
+    assert_eq!((overlay.x, overlay.y), (600.0, 420.0));
+}
+
+#[test]
+fn nested_absolute_boxes_use_the_immediate_parent_as_containing_block() {
+    let (mut ui, mut assets) = setup();
+    let now = Instant::now();
+    for position in [None, Some("relative"), Some("absolute")] {
+        let mut tree = serde_json::json!({
+            "key": "root", "style": { "alignItems": "flex-start" }, "children": [{
+                "key": "panel",
+                "style": { "left": 80, "top": 60, "width": 300, "height": 200 },
+                "children": [{
+                    "key": "inner",
+                    "style": {
+                        "left": 30, "top": 20, "width": 120, "height": 80,
+                        "borderWidth": 4, "padding": 12
+                    },
+                    "children": [{
+                        "key": "badge", "style": {
+                            "position": "absolute", "right": 10, "bottom": 6,
+                            "width": 20, "height": 10
+                        }
+                    }]
+                }]
+            }]
+        });
+        if let Some(position) = position {
+            tree["children"][0]["style"]["position"] = position.into();
+        }
+        commit(&mut ui, serde_json::from_value(tree).unwrap(), &assets, now);
+        ui.draw(&mut assets, now);
+        for (id, expected) in [
+            ("/root/panel", (80.0, 60.0, 300.0, 200.0)),
+            ("/root/panel/inner", (110.0, 80.0, 120.0, 80.0)),
+            ("/root/panel/inner/badge", (196.0, 140.0, 20.0, 10.0)),
+        ] {
+            let rect = ui.nodes[ui.index[id]].rect;
+            assert_eq!(
+                (rect.x, rect.y, rect.w, rect.h),
+                expected,
+                "{id}: {position:?}"
+            );
+        }
+        let inner = ui.nodes[ui.index["/root/panel/inner"]].layout_id.unwrap();
+        let badge = ui.nodes[ui.index["/root/panel/inner/badge"]]
+            .layout_id
+            .unwrap();
+        assert_eq!(ui.layout_tree.hoisted_children(inner).unwrap(), &[badge]);
+    }
+}
+
+#[test]
+fn anchored_absolute_overlays_keep_descendants_in_parent_coordinates() {
+    let (mut ui, mut assets) = setup();
+    let now = Instant::now();
+    let mut tree: super::super::desc::NodeDesc = serde_json::from_value(serde_json::json!({
+        "key": "root", "children": [{
+            "key": "panel", "style": {
+                "position": "absolute", "left": 200, "top": 100,
+                "width": 400, "height": 200
+            }, "children": [{
+                "key": "overlay", "anchor": { "x": 0.5, "y": 0.5 },
+                "style": {
+                    "position": "absolute", "left": "50%", "top": "50%",
+                    "width": 80, "height": 40
+                }, "children": [{
+                    "key": "button",
+                    "style": {
+                        "position": "absolute", "left": 5, "top": 6,
+                        "width": 10, "height": 8
+                    }
+                }]
+            }]
+        }]
+    }))
+    .unwrap();
+    tree.children[0].children[0].children[0].on_click = Some(Handler {
+        generation: 1,
+        index: 7,
+    });
+    commit(&mut ui, tree, &assets, now);
+    ui.draw(&mut assets, now);
+    let overlay = ui.nodes[ui.index["/root/panel/overlay"]].rect;
+    assert_eq!((overlay.x, overlay.y), (360.0, 180.0));
+    let button = ui.nodes[ui.index["/root/panel/overlay/button"]].rect;
+    assert_eq!((button.x, button.y), (365.0, 186.0));
+    ui.pointer_moved(Some((370.0, 190.0)));
+    assert_eq!(
+        ui.click_target(),
+        Some(Handler {
+            generation: 1,
+            index: 7
+        })
+    );
+}
+
+#[test]
+fn text_measurement_subtracts_margins_and_padding_once() {
+    let (mut ui, mut assets) = setup();
+    let now = Instant::now();
+    let text = "This sentence wraps over several lines when its content width is constrained.";
+    let tree = serde_json::from_value(serde_json::json!({
+        "key": "root", "style": { "alignItems": "flex-start" }, "children": [
+            { "key": "panel", "style": { "width": 200, "flexDirection": "column" },
+                "children": [{ "key": "margined", "t": "text", "text": text,
+                    "style": { "margin": { "left": 20, "right": 20 }, "padding": 10 }
+                }]
+            },
+            { "key": "sized", "t": "text", "text": text,
+                "style": { "width": 160, "padding": 10 }
+            }
+        ]
+    }))
+    .unwrap();
+    commit(&mut ui, tree, &assets, now);
+    ui.draw(&mut assets, now);
+    let margined = ui.nodes[ui.index["/root/panel/margined"]].rect;
+    let sized = ui.nodes[ui.index["/root/sized"]].rect;
+    assert_eq!(margined.x, 20.0);
+    assert_eq!(margined.w, 160.0);
+    assert_eq!(margined.h, sized.h);
+    assert!(margined.h > 60.0, "the fixture must wrap");
+}
