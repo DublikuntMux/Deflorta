@@ -142,21 +142,6 @@ impl SoundData for PreparedStream {
     }
 }
 
-impl Drop for ManagedStream {
-    fn drop(&mut self) {
-        // Kira's scheduler stops when the sound processes a stop command.
-        // A cancelled prepared stream never reaches the audio renderer,
-        // so process that command here before dropping its sound.
-        self.handle.stop(super::tween(0.0));
-        self.inner.on_start_processing();
-        // These streams use constant parameters and no clocks or
-        // modulators, so an empty resource context can finish the
-        // zero-duration stop without rendering any audio frames.
-        self.inner
-            .process(&mut [], 0.0, &kira::info::MockInfoBuilder::new().build());
-    }
-}
-
 fn prepare_stream(
     mut data: StreamingSoundData<FromFileError>,
     kind: LoadKind,

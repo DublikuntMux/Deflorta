@@ -6,9 +6,10 @@ use super::{ColorMatrix, ColorRange, Frame, Message, VideoFrame};
 use crate::files::{GameFiles, GameReader};
 use anyhow::{Context, Result, bail, ensure};
 use mp4::WriteBox;
-use oxideav_core::{CodecId, Decoder, Error, Packet, TimeBase};
+use oxideav_core::{
+    CodecId, CodecParameters, Decoder, Error, MatrixCoefficients, Packet, PixelFormat, TimeBase,
+};
 use oxideav_h264::h264_decoder::H264CodecDecoder;
-use oxideav_h264::sps::Sps;
 
 type Mp4Reader = mp4::Mp4Reader<BufReader<GameReader>>;
 
@@ -161,15 +162,18 @@ fn drain(
     loop {
         let frame = match decoder.receive_frame() {
             Ok(oxideav_core::Frame::Video(frame)) => frame,
+            // Announces a mid-stream shape change that `output_params` already reports.
+            Ok(oxideav_core::Frame::StreamParams(_)) => continue,
             Ok(_) => bail!("H.264 decoder returned a non-video frame"),
             Err(Error::NeedMore | Error::Eof) => return Ok(true),
             Err(error) => return Err(error.into()),
         };
         let pts = time_base.seconds_of(frame.pts.context("H.264 frame has no timestamp")?) + offset;
-        let sps = decoder
-            .active_sps()
-            .context("missing H.264 sequence parameters")?;
-        let image = to_planar(&frame, sps)?;
+        // The shape of the frame just returned, not of the latest parsed SPS.
+        let params = decoder
+            .output_params()
+            .context("missing H.264 output parameters")?;
+        let image = to_planar(&frame, &params)?;
         if sender
             .blocking_send(Message::Frame(Frame {
                 pts,
@@ -183,37 +187,32 @@ fn drain(
     }
 }
 
-fn to_planar(frame: &oxideav_core::VideoFrame, sps: &Sps) -> Result<VideoFrame> {
+fn to_planar(frame: &oxideav_core::VideoFrame, params: &CodecParameters) -> Result<VideoFrame> {
     ensure!(
-        sps.chroma_array_type() == 1
-            && sps.bit_depth_luma_minus8 == 0
-            && sps.bit_depth_chroma_minus8 == 0,
+        params.pixel_format == Some(PixelFormat::Yuv420P),
         "H.264 playback requires 8-bit 4:2:0 video"
     );
     let [y, u, v] = frame.planes.as_slice() else {
         bail!("H.264 frame must contain three image planes");
     };
-    let signal = sps
-        .vui
-        .as_ref()
-        .and_then(|vui| vui.video_signal_type.as_ref());
-    let range = if signal.is_some_and(|signal| signal.video_full_range_flag) {
+    let signal = params.color_signal;
+    let range = if signal.range == oxideav_core::ColorRange::Full {
         ColorRange::Full
     } else {
         ColorRange::Limited
     };
-    let matrix = match signal
-        .and_then(|signal| signal.colour_description.as_ref())
-        .map(|color| color.matrix_coefficients)
-    {
-        Some(1) => ColorMatrix::Bt709,
-        Some(7) => ColorMatrix::Smpte240,
-        Some(9) => ColorMatrix::Bt2020,
+    let matrix = match signal.matrix {
+        MatrixCoefficients::BT709 => ColorMatrix::Bt709,
+        MatrixCoefficients::SMPTE_ST240 => ColorMatrix::Smpte240,
+        MatrixCoefficients::BT2020_NCL => ColorMatrix::Bt2020,
         _ => ColorMatrix::Bt601,
     };
     // The decoder already applies the SPS crop to all three output planes.
     VideoFrame::copy(
-        sps.cropped_dimensions(),
+        (
+            params.width.context("H.264 output width is missing")?,
+            params.height.context("H.264 output height is missing")?,
+        ),
         [
             (&y.data, u32::try_from(y.stride)?),
             (&u.data, u32::try_from(u.stride)?),

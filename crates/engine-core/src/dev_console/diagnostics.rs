@@ -7,8 +7,8 @@ pub const INSPECTOR_INTERVAL: Duration = Duration::from_millis(500);
 pub use deflorta_common::diagnostics::{GpuStats, LoadedAsset};
 
 pub struct ProcessSampler {
-    system: System,
-    pid: Option<Pid>,
+    /// `None` where sysinfo does not support the platform.
+    process: Option<(System, Pid)>,
     sampled: Option<Instant>,
     pub values: Vec<(String, String)>,
 }
@@ -16,8 +16,7 @@ pub struct ProcessSampler {
 impl Default for ProcessSampler {
     fn default() -> Self {
         Self {
-            system: System::new(),
-            pid: sysinfo::get_current_pid().ok(),
+            process: System::new().ok().zip(sysinfo::get_current_pid().ok()),
             sampled: None,
             values: Vec::new(),
         }
@@ -34,14 +33,15 @@ impl ProcessSampler {
         }
         let previous = self.sampled.replace(now);
         self.values.clear();
-        let Some(pid) = self.pid.filter(|_| sysinfo::IS_SUPPORTED_SYSTEM) else {
+        let Some((system, pid)) = &mut self.process else {
             self.values.push((
                 "Process telemetry".into(),
                 "Unavailable on this platform".into(),
             ));
             return;
         };
-        self.system.refresh_processes_specifics(
+        let pid = *pid;
+        system.refresh_processes_specifics(
             ProcessesToUpdate::Some(&[pid]),
             true,
             ProcessRefreshKind::nothing()
@@ -50,7 +50,7 @@ impl ProcessSampler {
                 .with_disk_usage()
                 .without_tasks(),
         );
-        let Some(process) = self.system.process(pid) else {
+        let Some(process) = system.process(pid) else {
             self.values
                 .push(("Process telemetry".into(), "Process is unavailable".into()));
             return;
@@ -147,7 +147,7 @@ mod tests {
         sampler.sample(now + Duration::from_millis(1));
         assert_eq!(sampler.values, first);
         assert_eq!(sampler.sampled, Some(now));
-        if sysinfo::IS_SUPPORTED_SYSTEM {
+        if sampler.process.is_some() {
             assert!(first.iter().any(|(label, value)| {
                 label == "Process CPU (100% = one core)" && value.contains("Warming up")
             }));
