@@ -4,7 +4,7 @@ use oxc::ast::AstKind;
 use oxc::ast::StaticPropertyName;
 use oxc::ast::ast::{
     Argument, AssignmentExpression, BindingPattern, CallExpression, Expression,
-    IdentifierReference, NewExpression, ObjectExpression, ObjectPropertyKind, PropertyKind,
+    IdentifierReference, NewExpression, ObjectExpression, ObjectPropertyKind,
     SimpleAssignmentTarget, StaticMemberExpression, TaggedTemplateExpression, UnaryExpression,
     UnaryOperator, UpdateExpression, VariableDeclarator,
 };
@@ -221,9 +221,7 @@ fn argument<'b, 'a>(args: &'b [Argument<'a>], index: usize) -> Option<&'b Expres
 
 fn property<'b, 'a>(object: &'b ObjectExpression<'a>, key: &str) -> Option<&'b Expression<'a>> {
     object.properties.iter().find_map(|p| match p {
-        ObjectPropertyKind::ObjectProperty(p)
-            if !p.computed && p.key.is_specific_static_name(key) =>
-        {
+        ObjectPropertyKind::ObjectProperty(p) if p.key.is_specific_literal_name(key) => {
             Some(&p.value)
         }
         _ => None,
@@ -361,10 +359,10 @@ impl<'a> Analyzer<'_, 'a> {
                 };
                 for option in &options.properties {
                     match option {
-                        ObjectPropertyKind::ObjectProperty(p) if !p.computed => {
+                        ObjectPropertyKind::ObjectProperty(p) => {
                             match (
                                 p.key
-                                    .static_name()
+                                    .literal_name()
                                     .and_then(StaticPropertyName::into_cow_str),
                                 attributes.as_mut(),
                             ) {
@@ -622,9 +620,7 @@ impl<'a> Analyzer<'_, 'a> {
             }
             Expression::ObjectExpression(object) => {
                 for p in &object.properties {
-                    if let ObjectPropertyKind::ObjectProperty(p) = p
-                        && p.kind == PropertyKind::Init
-                    {
+                    if let ObjectPropertyKind::ObjectProperty(p) = p {
                         self.unserializable(&p.value, found);
                     }
                 }
