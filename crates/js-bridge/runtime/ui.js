@@ -305,6 +305,16 @@ export function isUiHidden() {
   return hidden;
 }
 
+export function isScreenBlocked(name) {
+  if (hidden) return true;
+  const index = shown.findIndex((s) => s.name === name);
+  if (index < 0) return true;
+  for (let i = shown.length - 1; i > index; i--) {
+    if (screens.get(shown[i].name)?.modal) return true;
+  }
+  return false;
+}
+
 export function tooltip() {
   tooltipObserved = true;
   return tooltipText;

@@ -37,10 +37,120 @@ Replace a default screen
 ------------------------
 
 Register your component under a default screen's name to replace it.
-Common names are ``say``, ``nvl``, ``choice``, ``input``, ``history``,
-``quick_menu``, ``main_menu``, and ``game_menu``. The default implementations
-in ``crates/js-bridge/runtime/screens.js`` show the props each screen receives.
-Change ``theme`` to adjust the colors and sizes used by the default screens.
+Change ``theme`` to adjust the colors and sizes used by the default screens, or
+replace individual screens directly. Built-in prop interfaces
+(``SayScreenProps``, ``ChoiceScreenProps``, ``NvlScreenProps``,
+``InputScreenProps``, ``MovieScreenProps``, ``GameMenuScreenProps``,
+``ConfirmScreenProps``, ``ErrorScreenProps``) are exported from ``"deflorta"``
+and inferred automatically by ``screen(name, render, options)``.
+
+.. list-table:: Built-in screens and their props
+   :header-rows: 1
+   :widths: 20 30 50
+
+   * - Screen
+     - Props interface
+     - Fields
+   * - ``say``
+     - ``SayScreenProps``
+     - ``who`` (``Who | null``), ``what`` (source string), ``cps``,
+       ``revealKey``, plus any extra fields passed to ``say()``.
+   * - ``choice``
+     - ``ChoiceScreenProps``
+     - ``items`` (array of ``{ text, select }``; ``text`` is a source string).
+   * - ``nvl``
+     - ``NvlScreenProps``
+     - ``lines`` (array of ``{ who, what }``), ``cps``, ``revealKey``, and
+       optional ``items`` during an NVL ``menu()``.
+   * - ``input``
+     - ``InputScreenProps``
+     - ``question`` (source string), ``value``, ``maxLength``, ``submit(value)``.
+   * - ``movie``
+     - ``MovieScreenProps``
+     - ``src``, ``end()``.
+   * - ``game_menu``
+     - ``GameMenuScreenProps``
+     - ``page`` (``"main" | "save" | "load" | "prefs"``).
+   * - ``confirm``
+     - ``ConfirmScreenProps``
+     - ``message`` (translated string), ``yes()``.
+   * - ``error``
+     - ``ErrorScreenProps``
+     - ``message``.
+   * - ``quick_menu``, ``history``, ``main_menu``, ``tooltip``
+     - ``QuickMenuScreenProps``, ``HistoryScreenProps``, ``MainMenuScreenProps``,
+       ``TooltipScreenProps``
+     - No required props.
+
+When replacing story screens (``say``, ``nvl``, ``choice``, ``input``):
+
+* Translate source strings with ``_(source)`` (such as ``_(what)``,
+  ``_(who.name)``, ``_(item.text)``, and ``_(question)``).
+* Include ``revealKey`` in the typewriter text element's ``key`` (for example,
+  ``key={`line:${revealKey}`}``) so identical consecutive lines still reveal
+  independently.
+
+.. code-block:: jsx
+
+   import {
+     FILL, Pressable, RichText, Text, View, _, screen, theme,
+   } from "deflorta";
+
+   screen(
+     "say",
+     ({ who, what, cps, revealKey }) => (
+       <View
+         key="say-window"
+         live
+         style={{
+           position: "absolute",
+           left: 80,
+           right: 80,
+           bottom: 36,
+           minHeight: 160,
+           padding: 24,
+           gap: 8,
+           flexDirection: "column",
+           background: theme.panel,
+           radius: 12,
+         }}
+       >
+         {who?.name != null && (
+           <Text style={{ color: who.color ?? theme.accent, fontWeight: 700 }}>
+             {_(who.name)}
+           </Text>
+         )}
+         <RichText key={`line:${revealKey}`} cps={cps}>
+           {_(what)}
+         </RichText>
+       </View>
+     ),
+     { z: 10 },
+   );
+
+   screen(
+     "choice",
+     ({ items }) => (
+       <View
+         key="choice-list"
+         style={{
+           ...FILL,
+           bottom: 220,
+           flexDirection: "column",
+           justifyContent: "center",
+           alignItems: "center",
+           gap: 12,
+         }}
+       >
+         {items.map((item, i) => (
+           <Pressable key={`choice-${i}`} onPress={item.select} style={{ width: 600 }}>
+             <Text>{_(item.text)}</Text>
+           </Pressable>
+         ))}
+       </View>
+     ),
+     { z: 20 },
+   );
 
 Manage component state
 ----------------------

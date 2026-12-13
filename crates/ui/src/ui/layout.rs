@@ -47,19 +47,38 @@ impl Ui {
     pub(super) fn reconcile_layout(&mut self, old: &[Node], old_index: &super::NodeIndex) {
         let tree = &mut self.layout_tree;
         let mut retained = rustc_hash::FxHashSet::default();
-        for (i, node) in self
-            .nodes
-            .iter_mut()
-            .enumerate()
-            .filter(|(_, n)| !n.in_ghost)
-        {
+        let mut hidden = vec![false; self.nodes.len()];
+        for i in 0..self.nodes.len() {
+            if self.nodes[i].in_ghost {
+                continue;
+            }
+            let has_live_children = self.nodes[i]
+                .children
+                .iter()
+                .any(|&c| !self.nodes[c].in_ghost);
+            let node = &mut self.nodes[i];
             let previous = old_index
                 .get(&node.id)
                 .map(|&oi| &old[oi])
                 .filter(|old| old.desc.kind() == node.desc.kind());
             let style = layout_style(node, (i == 0).then_some(self.virtual_size));
-            let id = if let Some(old) = previous.filter(|old| old.layout_id.is_some()) {
-                let id = old.layout_id.unwrap();
+            let is_hidden =
+                style.display == tf::Display::None || node.parent.is_some_and(|p| hidden[p]);
+            hidden[i] = is_hidden;
+            // Taffy dispatches empty nodes as leaves and `display: none` subtrees
+            // as hidden layout, neither of which runs `compute_oof_layout` to clear
+            // prior `hoisted_children`. Rounding then panics if a removed child's
+            // key stayed hoisted, so replace the Taffy node instead of retaining it.
+            let retainable = previous
+                .and_then(|old| old.layout_id.map(|id| (old, id)))
+                .filter(|&(_, id)| {
+                    (has_live_children && !is_hidden)
+                        || tree
+                            .hoisted_children(id)
+                            .expect("live layout node")
+                            .is_empty()
+                });
+            let id = if let Some((old, id)) = retainable {
                 retained.insert(id);
                 // Context indices change on insertion/reordering; updating them
                 // through this accessor preserves Taffy's measurement cache.

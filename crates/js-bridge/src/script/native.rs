@@ -409,7 +409,20 @@ native! {
         let [Some(dispatch), Some(flush)] = functions else {
             bail!("connect(dispatch, flush) expects two functions");
         };
-        with_state(|s| s.entry_points = Some([dispatch, flush]));
+        let inspect = {
+            let f = args.handle(2);
+            if f.get().is_undefined() {
+                None
+            } else if f.get().is_object() && unsafe { jsapi::IsCallable(f.get().to_object()) } {
+                Some(RootedTraceableBox::from_box(Heap::boxed(f.get())))
+            } else {
+                bail!("connect inspector must be a function");
+            }
+        };
+        with_state(|s| {
+            s.entry_points = Some([dispatch, flush]);
+            s.inspector = inspect;
+        });
         Ok(())
     }
 

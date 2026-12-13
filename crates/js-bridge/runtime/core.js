@@ -169,5 +169,16 @@ function flush() {
   }
 }
 
-native.connect(dispatch, flush);
+let inspector = null;
+
+export function setInspector(fn) {
+  inspector = fn;
+}
+
+function inspect(request) {
+  if (!inspector) throw new Error("runtime inspector is not registered");
+  return inspector(request);
+}
+
+native.connect(dispatch, flush, inspect);
 native.app.configure(config);

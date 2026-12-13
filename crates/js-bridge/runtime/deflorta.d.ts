@@ -584,19 +584,136 @@ declare module "deflorta" {
     keys?: Record<string, (event: KeyEvent) => void>;
   }
 
+  /** Props passed to the `"say"` screen. */
+  export interface SayScreenProps {
+    /** Speaker metadata, or null for narration or a menu prompt. */
+    who: Who | null;
+    /** Source dialogue string; translate with `_()` when rendering. */
+    what: string;
+    /** Typewriter speed in characters per second (0 for instant). */
+    cps: number;
+    /** Unique checkpoint ID; include in the typewriter text element's `key`. */
+    revealKey: number;
+    /** Voice file passed in `SayOptions`, if any. */
+    voice?: string;
+    [prop: string]: unknown;
+  }
+
+  /** One selectable option in `ChoiceScreenProps` or `NvlScreenProps.items`. */
+  export interface ChoiceScreenItem {
+    /** Source choice label; translate with `_()` when rendering. */
+    text: string;
+    /** Selects this choice and resumes the story. */
+    select: () => void;
+  }
+
+  /** Props passed to the `"choice"` screen. */
+  export interface ChoiceScreenProps {
+    items: ChoiceScreenItem[];
+  }
+
+  /** One line displayed on the `"nvl"` screen. */
+  export interface NvlLine {
+    who: { name: string | null; color?: Color } | null;
+    /** Source dialogue string; translate with `_()` when rendering. */
+    what: string;
+  }
+
+  /** Props passed to the `"nvl"` screen. */
+  export interface NvlScreenProps {
+    lines: NvlLine[];
+    /** Typewriter speed in characters per second (0 for instant). */
+    cps: number;
+    /** Unique checkpoint ID; include in the latest line's `key`. */
+    revealKey: number;
+    /** Present during an NVL `menu()`. */
+    items?: ChoiceScreenItem[];
+    /** Voice file passed in `SayOptions`, if any. */
+    voice?: string;
+    [prop: string]: unknown;
+  }
+
+  /** Props passed to the `"input"` screen. */
+  export interface InputScreenProps {
+    /** Source prompt string; translate with `_()` when rendering. */
+    question: string;
+    value: string;
+    maxLength: number;
+    submit: (value: string) => void;
+  }
+
+  /** Props passed to the `"movie"` screen. */
+  export interface MovieScreenProps {
+    src: string;
+    /** Call when playback finishes to resume the story. */
+    end: () => void;
+  }
+
+  export type GameMenuPage = "main" | "save" | "load" | "prefs" | (string & {});
+
+  /** Props passed to the `"game_menu"` screen. */
+  export interface GameMenuScreenProps {
+    page: GameMenuPage;
+  }
+
+  /** Props passed to the `"confirm"` screen. */
+  export interface ConfirmScreenProps {
+    /** Translated confirmation message. */
+    message: string;
+    yes: () => void;
+  }
+
+  /** Props passed to the `"error"` screen. */
+  export interface ErrorScreenProps {
+    message: string;
+  }
+
+  export interface QuickMenuScreenProps {}
+  export interface HistoryScreenProps {}
+  export interface MainMenuScreenProps {}
+  export interface TooltipScreenProps {}
+
+  /** Props received by each built-in screen. */
+  export interface BuiltInScreenProps {
+    say: SayScreenProps;
+    nvl: NvlScreenProps;
+    choice: ChoiceScreenProps;
+    input: InputScreenProps;
+    movie: MovieScreenProps;
+    quick_menu: QuickMenuScreenProps;
+    history: HistoryScreenProps;
+    main_menu: MainMenuScreenProps;
+    game_menu: GameMenuScreenProps;
+    confirm: ConfirmScreenProps;
+    tooltip: TooltipScreenProps;
+    error: ErrorScreenProps;
+  }
+
   /**
+   * Defines or replaces a screen. Replacing a built-in screen such as `say`,
+   * `nvl`, `choice`, `input`, `movie`, `history`, `quick_menu`, `main_menu`,
+   * `game_menu`, `confirm`, `tooltip`, or `error` restyles the game.
+   *
    * Story screen props contain source strings (`say.what`, `choice.items[].text`,
    * `input.question`); translate them with `_()` when rendering a custom screen.
    * `say` and `nvl` receive `revealKey`, a unique checkpoint ID to use in the
    * typewriter text element's key, so repeated lines reveal independently.
-   * During an NVL menu, `nvl` also receives `items` (as `choice` does).
-   * Defines or replaces a screen. Replacing `say`, `nvl`, `choice`, `input`,
-   * `history`, `quick_menu`, `main_menu` or `game_menu` restyles the game.
    */
+  export function screen<K extends keyof BuiltInScreenProps>(
+    name: K,
+    render: Component<BuiltInScreenProps[K]>,
+    options?: ScreenOptions,
+  ): void;
   export function screen<P = any>(
     name: string,
     render: Component<P>,
     options?: ScreenOptions,
+  ): void;
+  export function showScreen<K extends keyof BuiltInScreenProps>(
+    name: K,
+    ...args: keyof BuiltInScreenProps[K] extends never
+      ? [props?: BuiltInScreenProps[K]]
+      : [props: BuiltInScreenProps[K]]
   ): void;
   export function showScreen(name: string, props?: unknown): void;
   export function hideScreen(name: string): void;
@@ -608,6 +725,9 @@ declare module "deflorta" {
     list: { name: string; props?: unknown }[],
     filter?: (name: string) => boolean,
   ): void;
+  export function screenProps<K extends keyof BuiltInScreenProps>(
+    name: K,
+  ): BuiltInScreenProps[K] | undefined;
   export function screenProps<P = any>(name: string): P | undefined;
   /** Re-renders external state such as store/theme; hook setters already schedule rendering. */
   export function invalidate(): void;
@@ -1022,6 +1142,24 @@ declare module "deflorta/ui" {
     screenProps,
     invalidate,
     tooltip,
+  } from "deflorta";
+  export type {
+    BuiltInScreenProps,
+    ChoiceScreenItem,
+    ChoiceScreenProps,
+    ConfirmScreenProps,
+    ErrorScreenProps,
+    GameMenuPage,
+    GameMenuScreenProps,
+    HistoryScreenProps,
+    InputScreenProps,
+    MainMenuScreenProps,
+    MovieScreenProps,
+    NvlLine,
+    NvlScreenProps,
+    QuickMenuScreenProps,
+    SayScreenProps,
+    TooltipScreenProps,
   } from "deflorta";
   import type { Animation, Element } from "deflorta";
   /** The next commit skips enter/exit animations. */

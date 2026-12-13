@@ -11,6 +11,7 @@ use crate::assets::Assets;
 use crate::audio::Audio;
 use crate::render::Renderer;
 use crate::script::{Command, Event, GameConfig, HandlerValue, ScriptHost, UiCommit};
+pub use crate::script::{RuntimeChoice, RuntimeDialogue, RuntimeState};
 use crate::ui::desc::{AnimDesc, Color, NodeDesc};
 use crate::ui::{DrawItem, InputEvent, Nav, Ui};
 use crate::util::math::clamp_to_u32;
@@ -144,6 +145,29 @@ impl Engine {
 
     pub const fn discord_activity(&self) -> &Option<DiscordActivity> {
         &self.discord_activity
+    }
+
+    /// Snapshots visible screens, dialogue, visible choices, and store state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the script runtime cannot inspect state.
+    pub fn runtime_state(&mut self) -> anyhow::Result<RuntimeState> {
+        self.script.runtime_state()
+    }
+
+    /// Semantically selects the visible choice matching `label`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the choice handler throws or flushing fails.
+    pub fn choose(&mut self, label: &str) -> anyhow::Result<bool> {
+        let selected = self.script.choose(label)?;
+        if selected {
+            self.apply(ScriptHost::take_commands());
+            self.requests.redraw = true;
+        }
+        Ok(selected)
     }
 
     pub fn accessibility_update(&mut self) -> accesskit::TreeUpdate {

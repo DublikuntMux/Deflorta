@@ -4,13 +4,16 @@ import {
   native,
   on,
   reportError,
+  setInspector,
   setTimer,
   storage,
 } from "deflorta/core";
 import {
   hideScreen,
   invalidate,
+  isScreenBlocked,
   isShown,
+  isUiHidden,
   markInstant,
   replaceScreens,
   screenProps,
@@ -1080,3 +1083,84 @@ export function updatePromptValue(value) {
   const props = screenProps("input");
   if (props) props.value = value;
 }
+
+function activeChoiceItems() {
+  if (isShown("choice") && !isScreenBlocked("choice")) {
+    return screenProps("choice")?.items ?? [];
+  }
+  if (isShown("nvl") && !isScreenBlocked("nvl")) {
+    const items = screenProps("nvl")?.items;
+    if (items?.length) return items;
+  }
+  return [];
+}
+
+function formatDialogue(who, what) {
+  const source = String(what);
+  const translated = _(source);
+  return {
+    speaker: who?.name != null ? _(String(who.name)) : null,
+    sourceSpeaker: who?.name != null ? String(who.name) : null,
+    text: plainText(translated),
+    sourceText: plainText(source),
+  };
+}
+
+function activeDialogue() {
+  if (isUiHidden()) return null;
+  if (isShown("say")) {
+    const props = screenProps("say");
+    if (props && props.what !== undefined) {
+      return formatDialogue(props.who, props.what);
+    }
+  }
+  if (isShown("nvl")) {
+    const lines = screenProps("nvl")?.lines;
+    const last = lines?.length ? lines[lines.length - 1] : null;
+    if (last && last.what !== undefined) {
+      return formatDialogue(last.who, last.what);
+    }
+  }
+  return null;
+}
+
+function choiceMatches(item, label) {
+  const source = String(item.text ?? "");
+  const translated = _(source);
+  return (
+    plainText(translated) === label ||
+    translated === label ||
+    plainText(source) === label ||
+    source === label
+  );
+}
+
+setInspector((request) => {
+  if (request?.type === "choose") {
+    const item = activeChoiceItems().find((c) => choiceMatches(c, request.label));
+    if (!item || typeof item.select !== "function") return JSON.stringify(false);
+    item.select();
+    return JSON.stringify(true);
+  }
+  const screens = isUiHidden() ? [] : shownScreens().map((s) => s.name);
+  const choices = activeChoiceItems().map((item) => {
+    const source = String(item.text ?? "");
+    const translated = _(source);
+    return {
+      text: plainText(translated),
+      translated,
+      sourcePlain: plainText(source),
+      source,
+    };
+  });
+  const error = isShown("error")
+    ? String(screenProps("error")?.message ?? "")
+    : null;
+  return JSON.stringify({
+    screens,
+    dialogue: activeDialogue(),
+    choices,
+    store,
+    error,
+  });
+});

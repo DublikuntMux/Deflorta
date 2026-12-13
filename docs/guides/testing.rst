@@ -58,8 +58,63 @@ This example waits for rendering, captures a screenshot, and presses Enter:
      - Enter text.
    * - ``{ "wheel": -1 }``
      - Send a wheel event.
+   * - ``{ "choose": "Open the door", "timeout": 2000 }``
+     - Wait up to ``timeout`` ms for a visible, unblocked choice with that label
+       (source or translated, plain text) and select it.
+   * - ``{ "assert": { ... }, "timeout": 2000 }``
+     - Wait up to ``timeout`` ms for the assertion conditions to hold; exit with
+       a non-zero status if unmet.
    * - ``{ "shot": "out.png" }``
      - Save a screenshot.
+
+Assertions and semantic choices
+-------------------------------
+
+Use ``choose`` and ``assert`` to test branching routes without relying on fixed
+coordinates or timing guesses. Every condition in an ``assert`` object must
+hold; when ``timeout`` is supplied, the runner keeps advancing timers and frames
+until the condition passes or the timeout expires. Failed assertions and missing
+choices cause ``deflorta run --test`` to exit with a non-zero status.
+
+.. list-table:: Supported ``assert`` fields
+   :header-rows: 1
+   :widths: 45 55
+
+   * - Field
+     - Meaning
+   * - ``"screen": "ending"`` or ``["say", "quick_menu"]``
+     - Every named screen must currently be shown.
+   * - ``"notScreen": "error"`` or ``["choice", "error"]``
+     - None of the named screens may currently be shown.
+   * - ``"dialogue": "Exact line"``
+     - Active ``say`` or ``nvl`` plain text must match exactly.
+   * - ``"dialogueContains": "partial text"``
+     - Active ``say`` or ``nvl`` plain text must contain the substring.
+   * - ``"speaker": "Eileen"`` or ``null``
+     - Active dialogue speaker name, or ``null`` for narration.
+   * - ``"choice": "Open the door"`` or ``["Left", "Right"]``
+     - Every named choice label must be visible and unblocked.
+   * - ``"store": { "ending": "quiet", "flags.visited": true }``
+     - Each ``store`` key (or dot-separated nested path) must equal the JSON
+       value.
+
+.. code-block:: json
+
+   [
+     { "assert": { "screen": "main_menu" }, "timeout": 2000 },
+     { "click": [110, 448] },
+     { "assert": { "choice": "Open the door" }, "timeout": 3000 },
+     { "choose": "Open the door" },
+     {
+       "assert": {
+         "screen": "say",
+         "speaker": "Eileen",
+         "dialogueContains": "opened",
+         "store": { "doorOpened": true }
+       },
+       "timeout": 2000
+     }
+   ]
 
 Isolate saved data
 ------------------

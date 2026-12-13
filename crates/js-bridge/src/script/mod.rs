@@ -7,6 +7,51 @@ mod tests;
 pub use native::{Command, Event, GameConfig, HandlerValue, UiCommit};
 pub use value::Handler;
 
+#[derive(serde::Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum InspectRequest<'a> {
+    Snapshot,
+    Choose { label: &'a str },
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeDialogue {
+    pub speaker: Option<String>,
+    pub source_speaker: Option<String>,
+    pub text: String,
+    pub source_text: String,
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeChoice {
+    pub text: String,
+    pub translated: String,
+    pub source_plain: String,
+    pub source: String,
+}
+
+impl RuntimeChoice {
+    #[must_use]
+    pub fn matches(&self, label: &str) -> bool {
+        self.text == label
+            || self.translated == label
+            || self.source_plain == label
+            || self.source == label
+    }
+}
+
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeState {
+    pub screens: Vec<String>,
+    pub dialogue: Option<RuntimeDialogue>,
+    pub choices: Vec<RuntimeChoice>,
+    pub store: serde_json::Value,
+    pub error: Option<String>,
+}
+
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::CString;
@@ -66,6 +111,7 @@ struct HostState {
     modules: HashMap<String, RootedTraceableBox<Heap<*mut JSObject>>>,
     load_error: Option<String>,
     entry_points: Option<[RootedTraceableBox<Heap<Value>>; 2]>,
+    inspector: Option<RootedTraceableBox<Heap<Value>>>,
     commands: Vec<Command>,
     /// Functions of committed trees, oldest first, until the engine releases them.
     handlers: VecDeque<HandlerTable>,
@@ -127,6 +173,7 @@ impl ScriptHost {
                 modules: HashMap::new(),
                 load_error: None,
                 entry_points: None,
+                inspector: None,
                 commands: Vec::new(),
                 handlers: VecDeque::new(),
                 generation: 0,
@@ -253,6 +300,62 @@ impl ScriptHost {
         let cx = self.cx();
         unsafe { run_jobs(cx) };
         result
+    }
+
+    /// Snapshots visible screens, active dialogue, visible choices, and store state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the runtime inspector is unavailable, throws, or returns invalid JSON.
+    pub fn runtime_state(&mut self) -> Result<RuntimeState> {
+        let json = self.call_inspector(&InspectRequest::Snapshot)?;
+        serde_json::from_str(&json).map_err(|err| anyhow!("invalid runtime snapshot: {err}"))
+    }
+
+    /// Semantically selects the visible choice matching `label` and advances the story.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the runtime inspector is unavailable, throws, or flushing fails.
+    pub fn choose(&mut self, label: &str) -> Result<bool> {
+        let json = self.call_inspector(&InspectRequest::Choose { label })?;
+        let selected: bool =
+            serde_json::from_str(&json).map_err(|err| anyhow!("invalid choose result: {err}"))?;
+        if selected {
+            let cx = self.cx();
+            unsafe { run_jobs(cx) };
+            self.flush()?;
+        }
+        Ok(selected)
+    }
+
+    fn call_inspector(&mut self, request: &InspectRequest<'_>) -> Result<String> {
+        let global = self.global.get();
+        let cx = self.cx();
+        unsafe {
+            rooted!(in(cx) let function = with_state(|s| {
+                s.inspector.as_ref().map_or_else(UndefinedValue, |f| f.get())
+            }));
+            if function.get().is_undefined() {
+                bail!("the runtime did not register an inspector");
+            }
+            rooted!(in(cx) let mut arg = UndefinedValue());
+            value::to_js(cx, request, arg.handle_mut())?;
+            rooted!(in(cx) let global = global);
+            rooted!(in(cx) let mut rval = UndefinedValue());
+            let raw: jsapi::HandleValue = arg.handle().into();
+            let args = jsapi::HandleValueArray::from(raw);
+            if !jsapi::JS_CallFunctionValue(
+                cx,
+                global.handle().into(),
+                function.handle().into(),
+                &raw const args,
+                rval.handle_mut().into(),
+            ) {
+                return Err(pending_exception(cx));
+            }
+            Ok(value_to_string(cx, rval.handle()))
+        }
     }
 
     #[cfg(feature = "dev-console")]

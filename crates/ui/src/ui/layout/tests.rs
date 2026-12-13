@@ -419,3 +419,83 @@ fn text_measurement_subtracts_margins_and_padding_once() {
     assert_eq!(margined.h, sized.h);
     assert!(margined.h > 60.0, "the fixture must wrap");
 }
+
+#[test]
+fn clearing_last_absolute_child_of_retained_container_does_not_panic() {
+    let (mut ui, mut assets) = setup();
+    let now = Instant::now();
+    let with_bg = serde_json::from_value(serde_json::json!({
+        "key": "root",
+        "style": { "position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0 },
+        "children": [{
+            "key": "scene",
+            "style": { "position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0 },
+            "children": [{
+                "key": "bg:room",
+                "t": "image",
+                "src": "images/masks/clouds.png",
+                "style": { "position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0 }
+            }]
+        }]
+    }))
+    .unwrap();
+    commit(&mut ui, with_bg, &assets, now);
+    ui.draw(&mut assets, now);
+
+    // Clearing the scene (as resetScene()/endGame() does) leaves the retained
+    // container empty after removing its last out-of-flow child.
+    let empty_scene: super::super::desc::NodeDesc = serde_json::from_value(serde_json::json!({
+        "key": "root",
+        "style": { "position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0 },
+        "children": [{
+            "key": "scene",
+            "style": { "position": "absolute", "left": 0, "top": 0, "right": 0, "bottom": 0 },
+            "children": []
+        }]
+    }))
+    .unwrap();
+    commit(&mut ui, empty_scene.clone(), &assets, now);
+    assert_matches_fresh(&mut ui, empty_scene, &mut assets, now);
+}
+
+#[test]
+fn hiding_container_or_ancestor_while_removing_absolute_child_does_not_panic() {
+    let (mut ui, mut assets) = setup();
+    let now = Instant::now();
+    let visible = serde_json::from_value(serde_json::json!({
+        "key": "root",
+        "children": [{
+            "key": "wrapper",
+            "children": [{
+                "key": "panel",
+                "style": { "width": 200, "height": 100 },
+                "children": [
+                    { "key": "badge", "style": { "position": "absolute", "left": 4, "top": 4, "width": 20, "height": 20 } },
+                    { "key": "keep", "style": { "width": 50, "height": 50 } }
+                ]
+            }]
+        }]
+    }))
+    .unwrap();
+    commit(&mut ui, visible, &assets, now);
+    ui.draw(&mut assets, now);
+
+    // Hide the ancestor via display: none while removing the hoisted child.
+    let hidden_ancestor: super::super::desc::NodeDesc = serde_json::from_value(serde_json::json!({
+        "key": "root",
+        "children": [{
+            "key": "wrapper",
+            "style": { "display": "none" },
+            "children": [{
+                "key": "panel",
+                "style": { "width": 200, "height": 100 },
+                "children": [
+                    { "key": "keep", "style": { "width": 50, "height": 50 } }
+                ]
+            }]
+        }]
+    }))
+    .unwrap();
+    commit(&mut ui, hidden_ancestor.clone(), &assets, now);
+    assert_matches_fresh(&mut ui, hidden_ancestor, &mut assets, now);
+}

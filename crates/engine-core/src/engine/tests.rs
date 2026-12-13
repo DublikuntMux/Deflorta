@@ -335,3 +335,234 @@ fn storage_cache_and_background_failures_reach_the_runtime() {
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     assert_eq!(persisted["version"], "new");
 }
+
+#[test]
+fn background_reset_scene_and_end_game_layout_from_ending_and_pause_menu() {
+    let name =
+        "engine::tests::background_reset_scene_and_end_game_layout_from_ending_and_pause_menu";
+    if std::env::var_os("DEFLORTA_SCENE_RESET_TEST_CHILD").is_none() {
+        let temp =
+            std::env::temp_dir().join(format!("deflorta-scene-reset-{}", std::process::id()));
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name])
+            .env("DEFLORTA_SCENE_RESET_TEST_CHILD", "1")
+            .env("XDG_DATA_HOME", &temp)
+            .status()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(temp);
+        assert!(status.success());
+        return;
+    }
+    let game = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(game.path().join("images")).unwrap();
+    std::fs::copy(
+        crate::workspace_dir().join("game/images/masks/clouds.png"),
+        game.path().join("images/room.png"),
+    )
+    .unwrap();
+    std::fs::write(
+        game.path().join("main.js"),
+        r#"
+        import { configure, endGame, label, newGame, on, say, scene, setTimer, showScreen } from "deflorta";
+        configure({ id: "scene-reset-test", title: "Scene Reset", textSpeed: 0, autosave: false });
+        label("start", async () => {
+          scene("room");
+          await say("In the room.");
+        });
+        on("key", (event) => {
+          if (!event.down) return;
+          if (event.key === "n") { newGame(); return true; }
+          if (event.key === "p") {
+            showScreen("game_menu", { page: "main" });
+            setTimer(0, () => endGame());
+            return true;
+          }
+        });
+        "#,
+    )
+    .unwrap();
+    let files = crate::GameFiles::open(game.path()).unwrap();
+    let mut host = ScriptHost::new(files.clone()).unwrap();
+    host.run_main().unwrap();
+    let ui = Ui::new(crate::ui::text::TextSystem::new(&files));
+    let mut engine = Engine::new(host, Assets::new(files), ui, None);
+    engine.resize(1280, 720);
+    engine.boot();
+    frame(&mut engine);
+
+    // Route 1: background -> ending -> endGame() -> resetScene() -> layout.
+    key(&mut engine, "n");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while engine.is_loading() && Instant::now() < deadline {
+        engine.poll();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    frame(&mut engine);
+    assert!(
+        engine
+            .runtime_state()
+            .unwrap()
+            .screens
+            .iter()
+            .any(|s| s == "say")
+    );
+    key(&mut engine, " ");
+    frame(&mut engine);
+    assert!(
+        engine
+            .runtime_state()
+            .unwrap()
+            .screens
+            .iter()
+            .any(|s| s == "main_menu")
+    );
+
+    // Route 2: background -> pause menu -> endGame() -> resetScene() -> layout.
+    key(&mut engine, "n");
+    while engine.is_loading() && Instant::now() < deadline {
+        engine.poll();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    frame(&mut engine);
+    key(&mut engine, "p");
+    frame(&mut engine);
+    assert!(
+        engine
+            .runtime_state()
+            .unwrap()
+            .screens
+            .iter()
+            .any(|s| s == "game_menu")
+    );
+    fire_all(&mut engine);
+    frame(&mut engine);
+    assert!(
+        engine
+            .runtime_state()
+            .unwrap()
+            .screens
+            .iter()
+            .any(|s| s == "main_menu")
+    );
+}
+
+fn write_inspect_fixture(dir: &std::path::Path) {
+    std::fs::write(
+        dir.join("main.js"),
+        r#"
+        import {
+          character, configure, defaults, label, menu, newGame, nvlNarrator,
+          on, say, setLanguage, store, translations,
+        } from "deflorta";
+        configure({ id: "inspect-test", title: "Inspect", textSpeed: 0, autosave: false });
+        defaults({ ending: null, flags: { visited: false } });
+        translations("fr", {
+          "Eileen": "Éline",
+          "Open the {b}door{/b}": "Ouvrir la {b}porte{/b}",
+        });
+        const eileen = character("Eileen");
+        label("start", async () => {
+          await eileen("Hello {b}world{/b}!");
+          const branch = await menu([
+            { label: "Open the {b}door{/b}", action: "door" },
+            { label: "Stay here", action: "stay" },
+          ]);
+          store.ending = branch;
+          store.flags.visited = true;
+          await say("Narration line.");
+          await nvlNarrator("NVL line.");
+          const next = await menu([
+            { label: "Finish", action: "done" },
+          ], { nvl: true });
+          store.afterNvl = next;
+          await say("All done.");
+        });
+        on("key", (event) => {
+          if (!event.down) return;
+          if (event.key === "n") { newGame(); return true; }
+          if (event.key === "f") { setLanguage("fr"); return true; }
+        });
+        "#,
+    )
+    .unwrap();
+}
+
+#[test]
+fn runtime_state_and_semantic_choice_selection() {
+    let name = "engine::tests::runtime_state_and_semantic_choice_selection";
+    if std::env::var_os("DEFLORTA_INSPECT_TEST_CHILD").is_none() {
+        let temp = std::env::temp_dir().join(format!("deflorta-inspect-{}", std::process::id()));
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name])
+            .env("DEFLORTA_INSPECT_TEST_CHILD", "1")
+            .env("XDG_DATA_HOME", &temp)
+            .status()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(temp);
+        assert!(status.success());
+        return;
+    }
+    let game = tempfile::tempdir().unwrap();
+    write_inspect_fixture(game.path());
+    let files = crate::GameFiles::open(game.path()).unwrap();
+    let mut host = ScriptHost::new(files.clone()).unwrap();
+    host.run_main().unwrap();
+    let ui = Ui::new(crate::ui::text::TextSystem::new(&files));
+    let mut engine = Engine::new(host, Assets::new(files), ui, None);
+    engine.boot();
+    frame(&mut engine);
+
+    let initial = engine.runtime_state().unwrap();
+    assert!(initial.screens.iter().any(|s| s == "main_menu"));
+    assert!(initial.dialogue.is_none());
+    assert!(initial.choices.is_empty());
+
+    key(&mut engine, "f");
+    key(&mut engine, "n");
+    frame(&mut engine);
+    let state = engine.runtime_state().unwrap();
+    let dialogue = state.dialogue.as_ref().unwrap();
+    assert_eq!(dialogue.speaker.as_deref(), Some("Éline"));
+    assert_eq!(dialogue.source_speaker.as_deref(), Some("Eileen"));
+    assert_eq!(dialogue.text, "Hello world!");
+
+    key(&mut engine, " ");
+    frame(&mut engine);
+    let state = engine.runtime_state().unwrap();
+    assert!(state.screens.iter().any(|s| s == "choice"));
+    assert_eq!(state.choices.len(), 2);
+    assert!(state.choices[0].matches("Ouvrir la porte"));
+    assert!(state.choices[0].matches("Open the door"));
+
+    // A modal pause menu blocks choice visibility and selection.
+    key(&mut engine, "Escape");
+    frame(&mut engine);
+    assert!(engine.runtime_state().unwrap().choices.is_empty());
+    assert!(!engine.choose("Open the door").unwrap());
+    key(&mut engine, "Escape");
+    frame(&mut engine);
+
+    assert!(engine.choose("Open the door").unwrap());
+    frame(&mut engine);
+    let state = engine.runtime_state().unwrap();
+    assert_eq!(state.store["ending"], "door");
+    assert_eq!(state.store["flags"]["visited"], true);
+    let dialogue = state.dialogue.as_ref().unwrap();
+    assert!(dialogue.speaker.is_none());
+    assert_eq!(dialogue.text, "Narration line.");
+
+    // Advance into NVL dialogue and NVL menu choice selection.
+    key(&mut engine, " ");
+    frame(&mut engine);
+    assert_eq!(
+        engine.runtime_state().unwrap().dialogue.unwrap().text,
+        "NVL line."
+    );
+    key(&mut engine, " ");
+    frame(&mut engine);
+    assert!(engine.choose("Finish").unwrap());
+    frame(&mut engine);
+    let state = engine.runtime_state().unwrap();
+    assert_eq!(state.store["afterNvl"], "done");
+    assert_eq!(state.dialogue.unwrap().text, "All done.");
+}
