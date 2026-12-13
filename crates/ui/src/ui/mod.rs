@@ -253,7 +253,7 @@ impl Ui {
         }
     }
 
-    #[cfg(feature = "dev-console")]
+    #[must_use]
     pub fn diagnostic_counts(&self) -> (usize, usize, usize) {
         (
             self.nodes.len(),
@@ -411,6 +411,7 @@ impl Ui {
         assets: &Assets,
         now: Instant,
     ) {
+        deflorta_common::profile_scope!("ui.commit");
         let old_nodes = std::mem::take(&mut self.nodes);
         self.accessibility_changed();
         let old_index = std::mem::take(&mut self.index);

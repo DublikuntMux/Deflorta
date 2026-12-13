@@ -185,7 +185,7 @@ impl TextSystem {
         self.entries.remove(id);
     }
 
-    #[cfg(feature = "dev-console")]
+    #[must_use]
     pub fn buffer_count(&self) -> usize {
         self.entries.len()
     }
@@ -221,6 +221,7 @@ impl TextSystem {
         style: &TextStyle,
         options: TextOptions,
     ) -> (f32, f32) {
+        deflorta_common::profile_scope!("ui.text.prepare");
         let TextOptions {
             scale,
             width,
@@ -247,6 +248,7 @@ impl TextSystem {
         // must update it even when the virtual width remains the same.
         let layout_changed = entry.set_layout(width.map(|w| w * scale), wrap, ellipsize);
         if shape_changed {
+            deflorta_common::profile_scope!("ui.text.shape");
             let wanted = Shaped {
                 spans: spans.to_vec(),
                 style: style.clone(),

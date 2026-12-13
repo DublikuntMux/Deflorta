@@ -509,6 +509,7 @@ fn assert_with_timeout(
 
 /// Draws and saves a screenshot, returning true if frame events asked to quit.
 fn save_screenshot(engine: &mut Engine, renderer: &mut Renderer, path: &Path) -> Result<bool> {
+    deflorta_common::profile_scope!("headless.screenshot");
     let now = Instant::now();
     let items = engine.frame(now);
     let clear = engine.clear_color();
@@ -555,16 +556,20 @@ fn handle_requests(engine: &mut Engine, renderer: &mut Renderer) -> bool {
 
 /// Advances timers, background loading and a frame so hit testing and events stay current.
 fn tick(engine: &mut Engine, renderer: &mut Renderer) -> bool {
+    deflorta_common::profile_scope!("headless.tick");
     engine.fire_timers();
     engine.poll();
     engine.collect_unused_resources(renderer, Instant::now());
     if handle_requests(engine, renderer) {
+        deflorta_common::profile::frame_mark();
         return true;
     }
     let now = Instant::now();
     engine.frame(now);
     engine.after_frame(now);
-    handle_requests(engine, renderer)
+    let quit = handle_requests(engine, renderer);
+    deflorta_common::profile::frame_mark();
+    quit
 }
 
 #[cfg(test)]

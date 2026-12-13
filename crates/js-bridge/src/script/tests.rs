@@ -893,3 +893,66 @@ fn check_unchanged_subtrees() {
     assert_eq!(commits, 2);
     assert!(!references(committed_tree(&commands)));
 }
+
+#[test]
+fn profile_api_returns_zone_values_propagates_errors_and_validates_inputs() {
+    const CHILD: &str = "DEFLORTA_PROFILE_BRIDGE_TEST_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "script::tests::profile_api_returns_zone_values_propagates_errors_and_validates_inputs",
+            ])
+            .env(CHILD, "1")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(
+        directory.path().join("main.js"),
+        r#"
+        import { native, profile } from "deflorta";
+        const value = profile.zone("work", () => 40 + 2);
+        profile.message("hello tracy");
+        profile.plot("items", 12);
+        let rejected = 0;
+        let caught = null;
+        try { profile.zone("boom", () => { throw new Error("inside zone"); }); }
+        catch (err) { caught = err.message; }
+        for (const bad of [
+          () => profile.zone("not-fn", 123),
+          () => profile.plot("nan", NaN),
+          () => profile.plot("inf", Infinity),
+        ]) {
+          try { bad(); } catch { rejected++; }
+        }
+        native.audio.voice(JSON.stringify({
+          enabled: profile.enabled,
+          frozen: Object.isFrozen(profile),
+          value,
+          caught,
+          rejected,
+        }));
+        "#,
+    )
+    .unwrap();
+    let files = GameFiles::open(directory.path()).unwrap();
+    let mut host = ScriptHost::new(files).unwrap();
+    host.run_main().unwrap();
+    let state = ScriptHost::take_commands()
+        .into_iter()
+        .find_map(|command| match command {
+            Command::Voice { file: Some(text) } => {
+                Some(serde_json::from_str::<serde_json::Value>(&text).unwrap())
+            }
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(state["enabled"], deflorta_common::profile::enabled());
+    assert_eq!(state["frozen"], true);
+    assert_eq!(state["value"], 42);
+    assert_eq!(state["caught"], "inside zone");
+    assert_eq!(state["rejected"], 3);
+}

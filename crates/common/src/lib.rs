@@ -4,6 +4,7 @@ pub mod diagnostics;
 pub mod discord;
 pub mod handler;
 pub mod notification;
+pub mod profile;
 pub mod speech;
 pub mod util;
 pub mod worker;

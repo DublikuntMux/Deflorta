@@ -45,6 +45,7 @@ impl Ui {
     }
 
     pub(super) fn reconcile_layout(&mut self, old: &[Node], old_index: &super::NodeIndex) {
+        deflorta_common::profile_scope!("ui.reconcile_layout");
         let tree = &mut self.layout_tree;
         let mut retained = rustc_hash::FxHashSet::default();
         let mut hidden = vec![false; self.nodes.len()];
@@ -139,6 +140,7 @@ impl Ui {
         if !self.layout_dirty || self.nodes.is_empty() {
             return;
         }
+        deflorta_common::profile_scope!("ui.layout");
         let (vw, vh) = self.virtual_size;
         let root = self.nodes[0].layout_id.expect("live layout root");
         let style = layout_style(&self.nodes[0], Some(self.virtual_size));

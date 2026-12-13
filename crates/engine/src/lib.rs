@@ -77,6 +77,8 @@ fn run_with_event_loop(
     mut builder: winit::event_loop::EventLoopBuilder<app::AppEvent>,
 ) -> Result<()> {
     install_panic_hook();
+    deflorta_common::profile::start();
+    deflorta_common::profile::register_thread("main");
     info!(
         "Deflorta {} on {}/{}, game {}, {} mode",
         env!("CARGO_PKG_VERSION"),

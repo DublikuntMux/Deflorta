@@ -14,6 +14,7 @@ workspace = true
 
 [features]
 debug-formats = ["deflorta/debug-formats"]
+tracy = ["deflorta/tracy"]
 
 [target.'cfg(target_os = "android")'.dependencies]
 deflorta.workspace = true

@@ -127,6 +127,48 @@ uses wgpu counters and allocation reports where supported; image/video sizes
 are RGBA8 estimates. Hardware GPU utilization and execution time are
 unavailable, and streamed assets have no full-file memory estimate.
 
+Profile performance with Tracy
+------------------------------
+
+Deflorta supports opt-in `Tracy <https://github.com/wolfpld/tracy>`_ CPU frame
+profiling via the ``tracy`` Cargo feature. Release builds and default debug
+builds omit Tracy completely with zero runtime overhead.
+
+Run a bundled game directly with the Tracy-enabled desktop launcher, or build a
+Tracy-enabled debug runtime in ``dist/`` for ``deflorta run``:
+
+.. code-block:: sh
+
+   dist/deflorta bundle game
+   cargo run --profile debug-runtime -p deflorta-launcher-desktop --features tracy -- game/build/game.dm
+
+   # Or build a Tracy-enabled debug runtime for `deflorta run`:
+   python3 scripts/build-dist.py --tracy
+   dist/deflorta run game
+
+Open the Tracy profiler GUI and connect to the running process. The capture
+includes:
+
+* Frame marks for each rendered window frame and headless tick.
+* Named threads (``main`` and ``deflorta-worker``).
+* CPU zones across the event loop, engine ticks, retained UI commits, Taffy
+  layout, text shaping, image decoding, SpiderMonkey script dispatch/GC, and
+  renderer passes (including ``wgpu`` internal scopes).
+* Per-frame plots for ``UI nodes``, ``Draw items``, ``Shaped text buffers``,
+  ``Videos``, and ``Timers``.
+* Timeline messages for story label transitions and ``console`` logs.
+
+Game scripts can also emit custom Tracy zones, plots, and messages through
+``profile`` (a zero-overhead no-op when built without ``tracy``):
+
+.. code-block:: javascript
+
+   import { profile } from "deflorta";
+
+   const result = profile.zone("compute-map", () => buildMap());
+   profile.plot("visible-tiles", result.length);
+   profile.message("Entered chapter 2");
+
 Common fixes
 ------------
 

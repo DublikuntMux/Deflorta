@@ -63,6 +63,25 @@ pub enum Event<'a> {
     },
 }
 
+impl Event<'_> {
+    #[must_use]
+    pub const fn tracy_name(&self) -> &'static str {
+        match self {
+            Self::Boot => "boot",
+            Self::Quit => "quit",
+            Self::Revealed => "revealed",
+            Self::Frame { .. } => "frame",
+            Self::Click { .. } => "click",
+            Self::Handler { .. } => "handler",
+            Self::Key { .. } => "key",
+            Self::Wheel { .. } => "wheel",
+            Self::Tooltip { .. } => "tooltip",
+            Self::Timer { .. } => "timer",
+            Self::StorageError { .. } => "storageError",
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(untagged)]
 pub enum HandlerValue {
@@ -213,6 +232,15 @@ const MODULES: &[(&CStr, Module)] = &[
         &[
             (c"setActivity", discord_set_activity, 1),
             (c"clearActivity", discord_clear_activity, 0),
+        ],
+    ),
+    (
+        c"profile",
+        &[
+            (c"enabled", profile_enabled, 0),
+            (c"zone", profile_zone, 2),
+            (c"message", profile_message, 1),
+            (c"plot", profile_plot, 2),
         ],
     ),
     (c"files", &[(c"readText", files_read_text, 1)]),
@@ -398,6 +426,7 @@ native! {
             _ => Level::Info,
         };
         log::log!(target: "deflorta::js", level, "{message}");
+        deflorta_common::profile::message(&message);
         Ok(())
     }
 
@@ -548,6 +577,7 @@ native! {
     }
 
     fn ui_commit(args) {
+        deflorta_common::profile_scope!("js.ui_commit");
         unsafe { commit(args) }
     }
 
@@ -586,6 +616,64 @@ native! {
     fn ui_delete_thumbnail(args) {
         queue(Command::DeleteThumbnail { name: args.get(0)? });
         Ok(())
+    }
+
+    fn profile_enabled(_args) {
+        Ok(deflorta_common::profile::enabled())
+    }
+
+    fn profile_message(args) {
+        let text: String = args.get(0)?;
+        deflorta_common::profile::message(&text);
+        Ok(())
+    }
+
+    fn profile_plot(args) {
+        let name: String = args.get(0)?;
+        let value: f64 = args.get(1)?;
+        if !value.is_finite() {
+            bail!("profile.plot expects a finite number");
+        }
+        deflorta_common::profile::plot_dynamic(&name, value);
+        Ok(())
+    }
+}
+
+unsafe extern "C" fn profile_zone(
+    cx: *mut RawJSContext,
+    argument_count: u32,
+    vp: *mut Value,
+) -> bool {
+    let args = Args {
+        cx,
+        call: unsafe { CallArgs::from_vp(vp, argument_count) },
+    };
+    let name: String = match args.get(0) {
+        Ok(name) => name,
+        Err(err) => {
+            if !unsafe { jsapi::JS_IsExceptionPending(cx) } {
+                unsafe { throw_error(cx, &format!("{err:#}")) };
+            }
+            return false;
+        }
+    };
+    let func = args.handle(1);
+    if !func.get().is_object() || !unsafe { jsapi::IsCallable(func.get().to_object()) } {
+        unsafe { throw_error(cx, "profile.zone(name, fn) expects a function") };
+        return false;
+    }
+    let _span = deflorta_common::profile::span_dynamic(&name);
+    unsafe {
+        let global = jsapi::CurrentGlobalOrNull(cx);
+        rooted!(in(cx) let global = global);
+        let call_args = jsapi::HandleValueArray::empty();
+        jsapi::JS_CallFunctionValue(
+            cx,
+            global.handle().into(),
+            func.into(),
+            &raw const call_args,
+            args.call.rval(),
+        )
     }
 }
 

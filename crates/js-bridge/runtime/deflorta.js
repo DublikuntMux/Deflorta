@@ -8,6 +8,7 @@ export {
   log,
   native,
   on,
+  profile,
   readText,
   setTimer,
   storage,

@@ -3,6 +3,7 @@ import {
   config,
   native,
   on,
+  profile,
   reportError,
   setInspector,
   setTimer,
@@ -235,6 +236,7 @@ function beginRoot(name) {
     if (run.roots.length > MAX_ROOTS) run.roots.shift();
   }
   run.root = { id: run.nextRootId++, label: name, snapshot: snapshot() };
+  profile.message(`Label: ${name}`);
   console.debug(`Entering label '${name}'`);
   run.count = 0;
   run.inputs = {};

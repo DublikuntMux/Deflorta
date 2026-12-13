@@ -24,7 +24,7 @@ def capture(*args):
     return subprocess.check_output(args, cwd=ROOT, text=True)
 
 
-def build(package, release, target):
+def build(package, release, target, tracy=False):
     command = ["cargo", "build", "--locked", "-p", package, "--message-format=json-render-diagnostics"]
     if release:
         command.append("--release")
@@ -32,6 +32,8 @@ def build(package, release, target):
             command.append("--no-default-features")
     else:
         command.extend(["--profile", DEBUG_RUNTIME_PROFILE])
+        if tracy:
+            command.extend(["--features", "tracy"])
     if target:
         command.extend(["--target", target])
     result = subprocess.run(
@@ -48,7 +50,7 @@ def build(package, release, target):
     return Path(executables[0])
 
 
-def build_android(abi, release, destination):
+def build_android(abi, release, destination, tracy=False):
     command = [
         "cargo", "ndk", "-t", abi, "--platform", str(ANDROID_API),
         "-o", str(destination), "--link-libcxx-shared",
@@ -57,7 +59,8 @@ def build_android(abi, release, destination):
     if release:
         command.append("--release")
     else:
-        command.extend(["--profile", DEBUG_RUNTIME_PROFILE, "--features", "debug-formats"])
+        features = "debug-formats,tracy" if tracy else "debug-formats"
+        command.extend(["--profile", DEBUG_RUNTIME_PROFILE, "--features", features])
     environment = os.environ.copy()
     ndk = environment.get("ANDROID_NDK_HOME") or environment.get("ANDROID_NDK_ROOT")
     if not ndk:
@@ -104,6 +107,10 @@ def main():
         "--android-abi", action="append", choices=ANDROID_TARGETS,
         help="ABI to include; repeat for more (default: arm64-v8a)",
     )
+    parser.add_argument(
+        "--tracy", action="store_true",
+        help="enable Tracy profiler instrumentation in debug runtimes",
+    )
     args = parser.parse_args()
     output = args.output.resolve()
     metadata = json.loads(
@@ -139,7 +146,7 @@ def main():
             parser.error("install cargo-ndk with: cargo install cargo-ndk --locked")
 
     cli = build("deflorta-cli", True, args.target)
-    debug = build("deflorta-launcher-desktop", False, args.target)
+    debug = build("deflorta-launcher-desktop", False, args.target, tracy=args.tracy)
     release = build("deflorta-launcher-desktop", True, args.target)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(
@@ -170,7 +177,7 @@ def main():
             for abi in dict.fromkeys(args.android_abi or ["arm64-v8a"]):
                 for mode in ["debug", "release"]:
                     destination = staging / "target" / ANDROID_TARGETS[abi] / mode / "jniLibs"
-                    build_android(abi, mode == "release", destination)
+                    build_android(abi, mode == "release", destination, tracy=args.tracy)
         if output.exists():
             shutil.rmtree(output)
         staging.rename(output)

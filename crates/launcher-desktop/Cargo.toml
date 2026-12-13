@@ -16,6 +16,7 @@ workspace = true
 default = ["dev-console", "debug-formats"]
 debug-formats = ["deflorta/debug-formats"]
 dev-console = ["deflorta/dev-console"]
+tracy = ["deflorta/tracy"]
 
 [dependencies]
 deflorta.workspace = true

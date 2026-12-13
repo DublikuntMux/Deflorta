@@ -11,6 +11,7 @@ workspace = true
 [features]
 debug-formats = ["deflorta-assets/debug-formats"]
 dev-console = ["deflorta-engine-core/dev-console", "deflorta-headless/dev-console"]
+tracy = ["deflorta-common/tracy"]
 
 [dependencies]
 deflorta-assets.workspace = true

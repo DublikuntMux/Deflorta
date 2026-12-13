@@ -309,6 +309,7 @@ impl Engine {
     }
 
     fn dispatch(&mut self, event: &Event) {
+        deflorta_common::profile_scope!("engine.dispatch", event.tracy_name());
         if let Err(err) = self.script.dispatch(event) {
             error!("Script event failed: {err:#}");
         }
@@ -316,6 +317,7 @@ impl Engine {
     }
 
     fn flush(&mut self) {
+        deflorta_common::profile_scope!("engine.flush");
         if let Err(err) = self.script.flush() {
             error!("Script flush failed: {err:#}");
         }
@@ -323,6 +325,7 @@ impl Engine {
     }
 
     fn apply(&mut self, commands: Vec<Command>) {
+        deflorta_common::profile_scope!("engine.apply");
         let now = Instant::now();
         // Only the last configuration in a batch matters (the runtime's defaults
         // and the game's configure() usually arrive together).
@@ -488,6 +491,7 @@ impl Engine {
     /// Shows the pending tree once its images are decoded (or after a timeout),
     /// so transitions never start with missing pictures.
     fn try_commit(&mut self) {
+        deflorta_common::profile_scope!("engine.try_commit");
         // The screen must stay as it is until the requested capture is taken.
         if self.capture == Some(CaptureTiming::Now) {
             return;
@@ -547,6 +551,7 @@ impl Engine {
     }
 
     pub fn poll(&mut self) {
+        deflorta_common::profile_scope!("engine.poll");
         if self.ui.expire_notifications(Instant::now()) {
             self.requests.redraw = true;
         }
@@ -866,6 +871,7 @@ impl Engine {
     }
 
     pub fn fire_timers(&mut self) {
+        deflorta_common::profile_scope!("engine.fire_timers");
         for _ in 0..MAX_TIMERS_PER_TICK {
             if self.requests.quit || self.shutting_down {
                 break;
@@ -893,6 +899,7 @@ impl Engine {
     }
 
     pub fn collect_unused_resources(&mut self, renderer: &mut Renderer, now: Instant) {
+        deflorta_common::profile_scope!("engine.collect_unused");
         let mut retained = self.ui.retained_assets(now);
         if let Some(pending) = &self.pending {
             let mut images = Vec::new();
@@ -906,11 +913,25 @@ impl Engine {
     }
 
     pub fn idle(&mut self) {
+        deflorta_common::profile_scope!("engine.idle");
         self.script.maybe_gc();
     }
 
     pub fn frame(&mut self, now: Instant) -> Vec<DrawItem> {
-        self.ui.draw(&mut self.assets, now)
+        deflorta_common::profile_scope!("engine.frame");
+        let items = self.ui.draw(&mut self.assets, now);
+        let (nodes, text_buffers, videos) = self.ui.diagnostic_counts();
+        let nodes: f64 = nodes.as_();
+        let text_buffers: f64 = text_buffers.as_();
+        let videos: f64 = videos.as_();
+        let draw_items: f64 = items.len().as_();
+        let timers: f64 = self.timers.len().as_();
+        deflorta_common::profile_plot!("UI nodes", nodes);
+        deflorta_common::profile_plot!("Draw items", draw_items);
+        deflorta_common::profile_plot!("Shaped text buffers", text_buffers);
+        deflorta_common::profile_plot!("Videos", videos);
+        deflorta_common::profile_plot!("Timers", timers);
+        items
     }
 
     pub fn clear_color(&self) -> Color {
@@ -934,6 +955,7 @@ impl Engine {
 
     /// Call after drawing a frame. Returns true if another frame is needed.
     pub fn after_frame(&mut self, now: Instant) -> bool {
+        deflorta_common::profile_scope!("engine.after_frame");
         let (hover_changed, events) = self.ui.refresh_hover();
         self.handle_ui_events(events, "left");
         let animating = self.ui.is_animating(now);

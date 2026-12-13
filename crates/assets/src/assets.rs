@@ -34,6 +34,7 @@ impl AssetPath {
     }
 
     fn decode(&self, files: &GameFiles) -> anyhow::Result<image::RgbaImage> {
+        deflorta_common::profile_scope!("assets.decode_image");
         Ok(self.open(files)?.decode()?.into_rgba8())
     }
 
@@ -282,6 +283,7 @@ impl Assets {
     }
 
     pub fn poll(&mut self) -> bool {
+        deflorta_common::profile_scope!("assets.poll");
         let mut changed = false;
         while let Ok((src, generation, image)) = self.results.try_recv() {
             // An unload or a new request invalidates results from older jobs.

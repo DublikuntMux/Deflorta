@@ -226,6 +226,7 @@ impl ScriptHost {
     ///
     /// Returns an error for missing modules, invalid JavaScript/JSX, or exceptions thrown while loading the game.
     pub fn run_main(&mut self) -> Result<()> {
+        deflorta_common::profile_scope!("js.run_main");
         let started = Instant::now();
         let cx = self.cx();
         unsafe {
@@ -279,6 +280,7 @@ impl ScriptHost {
     ///
     /// Returns an error if event serialization, the runtime event handler, or its output flush fails.
     pub fn dispatch(&mut self, event: &Event) -> Result<()> {
+        deflorta_common::profile_scope!("js.dispatch", event.tracy_name());
         let cx = self.cx();
         let result = unsafe {
             rooted!(in(cx) let mut arg = UndefinedValue());
@@ -296,6 +298,7 @@ impl ScriptHost {
     ///
     /// Returns an error if the runtime is not connected or its flush handler throws.
     pub fn flush(&mut self) -> Result<()> {
+        deflorta_common::profile_scope!("js.flush");
         let result = unsafe { self.call_entry_point(1, None) };
         let cx = self.cx();
         unsafe { run_jobs(cx) };
@@ -440,6 +443,7 @@ impl ScriptHost {
     }
 
     pub fn maybe_gc(&mut self) {
+        deflorta_common::profile_scope!("js.gc");
         let cx = self.cx();
         unsafe { jsapi::JS_MaybeGC(cx) };
     }
@@ -591,6 +595,7 @@ const unsafe extern "C" fn job_queue_trace_non_gc(_trc: *mut jsapi::JSTracer, _v
 /// Drains the microtask queue. Errors thrown by individual jobs are logged so
 /// one failing promise reaction cannot stall the rest of the queue.
 unsafe fn run_jobs(cx: *mut RawJSContext) {
+    deflorta_common::profile_scope!("js.microtasks");
     unsafe {
         loop {
             rooted!(in(cx) let mut task = NullValue());

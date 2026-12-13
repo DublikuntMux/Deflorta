@@ -336,32 +336,15 @@ fn storage_cache_and_background_failures_reach_the_runtime() {
     assert_eq!(persisted["version"], "new");
 }
 
-#[test]
-fn background_reset_scene_and_end_game_layout_from_ending_and_pause_menu() {
-    let name =
-        "engine::tests::background_reset_scene_and_end_game_layout_from_ending_and_pause_menu";
-    if std::env::var_os("DEFLORTA_SCENE_RESET_TEST_CHILD").is_none() {
-        let temp =
-            std::env::temp_dir().join(format!("deflorta-scene-reset-{}", std::process::id()));
-        let status = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", name])
-            .env("DEFLORTA_SCENE_RESET_TEST_CHILD", "1")
-            .env("XDG_DATA_HOME", &temp)
-            .status()
-            .unwrap();
-        let _ = std::fs::remove_dir_all(temp);
-        assert!(status.success());
-        return;
-    }
-    let game = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(game.path().join("images")).unwrap();
+fn write_scene_reset_fixture(dir: &std::path::Path) {
+    std::fs::create_dir_all(dir.join("images")).unwrap();
     std::fs::copy(
         crate::workspace_dir().join("game/images/masks/clouds.png"),
-        game.path().join("images/room.png"),
+        dir.join("images/room.png"),
     )
     .unwrap();
     std::fs::write(
-        game.path().join("main.js"),
+        dir.join("main.js"),
         r#"
         import { configure, endGame, label, newGame, on, say, scene, setTimer, showScreen } from "deflorta";
         configure({ id: "scene-reset-test", title: "Scene Reset", textSpeed: 0, autosave: false });
@@ -381,6 +364,27 @@ fn background_reset_scene_and_end_game_layout_from_ending_and_pause_menu() {
         "#,
     )
     .unwrap();
+}
+
+#[test]
+fn background_reset_scene_and_end_game_layout_from_ending_and_pause_menu() {
+    let name =
+        "engine::tests::background_reset_scene_and_end_game_layout_from_ending_and_pause_menu";
+    if std::env::var_os("DEFLORTA_SCENE_RESET_TEST_CHILD").is_none() {
+        let temp =
+            std::env::temp_dir().join(format!("deflorta-scene-reset-{}", std::process::id()));
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name])
+            .env("DEFLORTA_SCENE_RESET_TEST_CHILD", "1")
+            .env("XDG_DATA_HOME", &temp)
+            .status()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(temp);
+        assert!(status.success());
+        return;
+    }
+    let game = tempfile::tempdir().unwrap();
+    write_scene_reset_fixture(game.path());
     let files = crate::GameFiles::open(game.path()).unwrap();
     let mut host = ScriptHost::new(files.clone()).unwrap();
     host.run_main().unwrap();

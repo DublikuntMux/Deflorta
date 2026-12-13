@@ -165,6 +165,7 @@ impl App {
 
     /// Carries out window changes, captures and redraw/quit requests made by the engine.
     fn handle_requests(&mut self, event_loop: &ActiveEventLoop) {
+        deflorta_common::profile_scope!("app.handle_requests");
         #[cfg(not(target_os = "android"))]
         self.discord.sync(
             self.engine.config().discord.as_ref(),
@@ -251,6 +252,7 @@ impl App {
     }
 
     fn redraw(&mut self) {
+        deflorta_common::profile_scope!("app.redraw");
         #[cfg(feature = "dev-console")]
         let frame_started = Instant::now();
         let Some(renderer) = &mut self.renderer else {
@@ -326,6 +328,7 @@ impl App {
         {
             window.request_redraw();
         }
+        deflorta_common::profile::frame_mark();
     }
 
     fn touch_event(&mut self, touch: Touch) {
@@ -497,6 +500,7 @@ impl ApplicationHandler<AppEvent> for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        deflorta_common::profile_scope!("app.window_event");
         if let (Some(adapter), Some(window)) = (&mut self.accessibility, &self.window) {
             adapter.process_event(window, &event);
         }

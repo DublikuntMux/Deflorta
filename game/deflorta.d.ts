@@ -61,6 +61,20 @@ declare module "deflorta" {
     clearActivity(): void;
   }>;
 
+  /**
+   * Tracy profiler instrumentation for game scripts.
+   * When built without the `tracy` feature, `enabled` is false and calls are no-ops.
+   */
+  export const profile: Readonly<{
+    readonly enabled: boolean;
+    /** Measures `fn` as a named Tracy CPU zone and returns its result. */
+    zone<T>(name: string, fn: () => T): T;
+    /** Emits a timestamped message on the Tracy timeline. */
+    message(text: string): void;
+    /** Records a numeric sample on a named Tracy plot. */
+    plot(name: string, value: number): void;
+  }>;
+
   /** Logs at info level (shown under `deflorta::js`). */
   export function log(...values: unknown[]): void;
 
@@ -190,6 +204,12 @@ declare module "deflorta" {
     readonly discord: Readonly<{
       setActivity(activity: DiscordActivity): void;
       clearActivity(): void;
+    }>;
+    readonly profile: Readonly<{
+      enabled(): boolean;
+      zone<T>(name: string, fn: () => T): T;
+      message(text: string): void;
+      plot(name: string, value: number): void;
     }>;
     readonly notifications: Readonly<{
       create(message: string, options: NotificationOptions): number;
@@ -1093,6 +1113,7 @@ declare module "deflorta/core" {
     config,
     configure,
     discord,
+    profile,
     setTimer,
     clearTimer,
     storage,

@@ -16,6 +16,7 @@ pub fn runtime() -> &'static tokio::runtime::Runtime {
         tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("deflorta-worker")
+            .on_thread_start(|| crate::profile::register_thread("deflorta-worker"))
             .enable_all()
             .build()
             .expect("start engine background runtime")

@@ -58,6 +58,28 @@ export const discord = Object.freeze({
   },
 });
 
+const profilingEnabled = native.profile.enabled();
+
+export const profile = Object.freeze({
+  enabled: profilingEnabled,
+  zone(name, fn) {
+    if (typeof fn !== "function") {
+      throw new TypeError("profile.zone(name, fn) expects a function");
+    }
+    return profilingEnabled ? native.profile.zone(String(name), fn) : fn();
+  },
+  message(text) {
+    if (profilingEnabled) native.profile.message(String(text));
+  },
+  plot(name, value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+      throw new TypeError("profile.plot(name, value) expects a finite number");
+    }
+    if (profilingEnabled) native.profile.plot(String(name), number);
+  },
+});
+
 let timerSeq = 0;
 const timers = new Map();
 

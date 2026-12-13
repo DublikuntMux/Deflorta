@@ -10,6 +10,7 @@ workspace = true
 
 [features]
 dev-console = ["deflorta-engine-core/dev-console"]
+tracy = ["deflorta-common/tracy"]
 
 [dependencies]
 anyhow.workspace = true

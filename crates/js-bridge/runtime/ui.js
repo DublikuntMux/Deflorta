@@ -1,4 +1,4 @@
-import { emit, native, on, onFlush } from "deflorta/core";
+import { emit, native, on, onFlush, profile } from "deflorta/core";
 import { parseMarkup } from "deflorta/text";
 import {
   createElement,
@@ -439,14 +439,18 @@ onFlush(() => {
     const retainedRoots = hidden
       ? shown.map(({ name }) => screenRoot(name))
       : [];
-    const tree = renderer.render(renderRoot(), retainedRoots);
+    const tree = profile.zone("js.ui.render", () =>
+      renderer.render(renderRoot(), retainedRoots),
+    );
     const options = { instant, exits: { ...exits } };
     const base = committed;
     const replaced = [];
     let generation = null;
     let record;
     try {
-      const compacted = compact(tree, base?.record, replaced);
+      const compacted = profile.zone("js.ui.compact", () =>
+        compact(tree, base?.record, replaced),
+      );
       record = compacted.record;
       if (base) {
         generation = native.ui.commit(compacted.node, { ...options, base: base.generation });

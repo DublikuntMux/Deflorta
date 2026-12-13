@@ -696,6 +696,7 @@ impl Renderer {
         assets: &mut Assets,
         clear: Color,
     ) -> Result<Vec<Layer>> {
+        deflorta_common::profile_scope!("render.prepare");
         let now = Instant::now();
         let viewport_rect = ui.viewport();
         let (width, height) = (self.width, self.height);
@@ -800,6 +801,7 @@ impl Renderer {
     }
 
     fn prepare_text(&mut self, layers: &[Layer], ui: &mut Ui, full: Rect) -> Result<()> {
+        deflorta_common::profile_scope!("render.prepare_text");
         self.viewport.update(
             &self.queue,
             Resolution {
@@ -856,6 +858,7 @@ impl Renderer {
     }
 
     fn encode(&self, view: &wgpu::TextureView, layers: &[Layer]) -> Result<wgpu::CommandBuffer> {
+        deflorta_common::profile_scope!("render.encode");
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -929,6 +932,7 @@ impl Renderer {
         retained: &HashSet<String>,
         now: Instant,
     ) -> Option<Instant> {
+        deflorta_common::profile_scope!("render.collect_unused");
         for src in assets.collect_unused(retained, now) {
             self.unload_texture(&src);
         }
@@ -969,6 +973,7 @@ impl Renderer {
         clear: Color,
         #[cfg(feature = "dev-console")] mut console: Option<&mut crate::dev_console::DevConsole>,
     ) -> Result<bool> {
+        deflorta_common::profile_scope!("render.frame");
         let layers = self.prepare(items, ui, assets, clear)?;
         #[cfg(feature = "dev-console")]
         if let Some(console) = &mut console {
@@ -1067,6 +1072,7 @@ impl Renderer {
         assets: &mut Assets,
         clear: Color,
     ) -> Result<image::RgbaImage> {
+        deflorta_common::profile_scope!("render.to_image");
         let layers = self.prepare(items, ui, assets, clear)?;
         let texture = create_target_texture(&self.device, self.format, self.width, self.height);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -1087,6 +1093,7 @@ impl Renderer {
     }
 
     fn read_texture(&self, texture: &wgpu::Texture) -> Result<image::RgbaImage> {
+        deflorta_common::profile_scope!("render.read_texture");
         let format = texture.format();
         if format.block_copy_size(None) != Some(4) || format.components() != 4 {
             anyhow::bail!("cannot read back frames in {format:?}");

@@ -51,6 +51,7 @@ fn mask_draw(spec: Option<&MaskDesc>, progress: f32, invert: bool) -> Option<Mas
 
 impl Ui {
     pub fn draw(&mut self, assets: &mut Assets, now: Instant) -> Vec<DrawItem> {
+        deflorta_common::profile_scope!("ui.draw");
         self.layout_if_needed(assets, now);
         self.hit_order.clear();
         let mut items = Vec::new();

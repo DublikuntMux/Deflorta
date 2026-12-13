@@ -10,6 +10,7 @@ workspace = true
 
 [features]
 dev-console = ["dep:egui", "dep:egui-winit", "dep:egui-wgpu", "dep:sysinfo", "dep:pretty_env_logger", "wgpu/counters", "deflorta-assets/dev-console", "deflorta-ui/dev-console", "deflorta-js-bridge/dev-console"]
+tracy = ["deflorta-common/tracy"]
 
 [dependencies]
 deflorta-assets.workspace = true
