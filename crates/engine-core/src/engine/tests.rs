@@ -450,6 +450,87 @@ fn background_reset_scene_and_end_game_layout_from_ending_and_pause_menu() {
     );
 }
 
+#[test]
+fn bottom_anchored_layered_sprites_keep_their_natural_size() {
+    let name = "engine::tests::bottom_anchored_layered_sprites_keep_their_natural_size";
+    if std::env::var_os("DEFLORTA_LAYERED_TEST_CHILD").is_none() {
+        let temp = std::env::temp_dir().join(format!("deflorta-layered-{}", std::process::id()));
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", name])
+            .env("DEFLORTA_LAYERED_TEST_CHILD", "1")
+            .env("XDG_DATA_HOME", &temp)
+            .status()
+            .unwrap();
+        let _ = std::fs::remove_dir_all(temp);
+        assert!(status.success());
+        return;
+    }
+    let game = tempfile::tempdir().unwrap();
+    let sprite = game.path().join("images/eileen");
+    std::fs::create_dir_all(&sprite).unwrap();
+    for layer in ["base", "happy"] {
+        std::fs::copy(
+            crate::workspace_dir().join(format!("game/images/eileen/{layer}.png")),
+            sprite.join(format!("{layer}.png")),
+        )
+        .unwrap();
+    }
+    std::fs::write(
+        game.path().join("main.js"),
+        r#"
+        import { configure, label, layeredImage, newGame, on, say, show } from "deflorta";
+        configure({ id: "layered-test", title: "Layered", textSpeed: 0, autosave: false });
+        layeredImage("eileen", [
+          { src: "images/eileen/base.png" },
+          { group: "face", options: { happy: "images/eileen/happy.png" }, default: "happy" },
+        ]);
+        label("start", async () => {
+          show("eileen");
+          await say("Hello.");
+        });
+        on("key", (event) => {
+          if (event.down && event.key === "n") { newGame(); return true; }
+        });
+        "#,
+    )
+    .unwrap();
+    let files = crate::GameFiles::open(game.path()).unwrap();
+    let mut host = ScriptHost::new(files.clone()).unwrap();
+    host.run_main().unwrap();
+    let ui = Ui::new(crate::ui::text::TextSystem::new(&files));
+    let mut engine = Engine::new(host, Assets::new(files), ui, None);
+    engine.resize(1280, 720);
+    engine.boot();
+    frame(&mut engine);
+    key(&mut engine, "n");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while engine.is_loading() && Instant::now() < deadline {
+        engine.poll();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    frame(&mut engine);
+
+    let (iw, ih) = engine.assets.image_size("images/eileen/base.png").unwrap();
+    let items = engine.ui.draw(&mut engine.assets, Instant::now());
+    let layers: Vec<_> = items
+        .iter()
+        .filter_map(|item| match item {
+            DrawItem::Quad(q) => q
+                .image
+                .as_ref()
+                .filter(|image| image.src.starts_with("images/eileen/"))
+                .map(|_| q.rect),
+            DrawItem::Text(_) => None,
+        })
+        .collect();
+    assert_eq!(layers.len(), 2, "both layers must be drawn");
+    for rect in layers {
+        // Centered and standing on the bottom edge at the image's natural size.
+        assert_eq!((rect.w, rect.h), (iw.as_(), ih.as_()));
+        assert_eq!((rect.x + rect.w / 2.0, rect.y + rect.h), (640.0, 720.0));
+    }
+}
+
 fn write_inspect_fixture(dir: &std::path::Path) {
     std::fs::write(
         dir.join("main.js"),

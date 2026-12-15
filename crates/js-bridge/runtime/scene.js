@@ -215,6 +215,7 @@ export const bob = (height = 10, period = 2) =>
     .ease(period / 2, { y: -height })
     .ease(period / 2, { y: 0 })
     .repeat();
+export const scale = (factor = 1) => atl().set({ scale: factor });
 
 const pendingEnters = new Map();
 const pendingMoves = new Map();
@@ -315,10 +316,18 @@ function renderSprite(s) {
       width: "100%",
       height: "100%",
     };
+    // The sprite's top inset can leave no space below it (yalign 1 means
+    // top: 100%), and an absolute box measures its content against that
+    // space. A stretched base layer would take the zero-height line and its
+    // aspect ratio would collapse it entirely, so keep it at natural size.
     return (
       <View
         {...props}
-        style={{ ...style, scale: (at.zoom ?? 1) * (def.zoom ?? 1) }}
+        style={{
+          ...style,
+          alignItems: "flex-start",
+          scale: (at.zoom ?? 1) * (def.zoom ?? 1),
+        }}
       >
         {first && <Image src={first} />}
         {rest.map((src, i) => (

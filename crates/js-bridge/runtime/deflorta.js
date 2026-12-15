@@ -56,6 +56,7 @@ export {
   at,
   atl,
   bob,
+  scale,
   center,
   dissolve,
   fade,

@@ -939,6 +939,7 @@ declare module "deflorta" {
   export function parallel(...programs: Atl[]): Atl;
   export function shake(strength?: number, dur?: number): Atl;
   export function bob(height?: number, period?: number): Atl;
+  export function scale(factor?: number): Atl;
 
   /**
    * Declares an image. The first word of the name is its tag: showing
@@ -1402,6 +1403,7 @@ declare module "deflorta/scene" {
     parallel,
     shake,
     bob,
+    scale,
     show,
     hide,
     preload,

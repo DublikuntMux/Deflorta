@@ -104,15 +104,29 @@ declare module "deflorta" {
 
   /** Stable desktop controller names; left-stick directions use a dead zone. */
   export type GamepadKey =
-    | "GamepadSouth" | "GamepadEast" | "GamepadNorth" | "GamepadWest"
-    | "GamepadC" | "GamepadZ"
-    | "GamepadLeftTrigger" | "GamepadLeftTrigger2"
-    | "GamepadRightTrigger" | "GamepadRightTrigger2"
-    | "GamepadSelect" | "GamepadStart" | "GamepadMode"
-    | "GamepadLeftThumb" | "GamepadRightThumb"
-    | "GamepadDPadUp" | "GamepadDPadDown" | "GamepadDPadLeft" | "GamepadDPadRight"
-    | "GamepadLeftStickUp" | "GamepadLeftStickDown"
-    | "GamepadLeftStickLeft" | "GamepadLeftStickRight";
+    | "GamepadSouth"
+    | "GamepadEast"
+    | "GamepadNorth"
+    | "GamepadWest"
+    | "GamepadC"
+    | "GamepadZ"
+    | "GamepadLeftTrigger"
+    | "GamepadLeftTrigger2"
+    | "GamepadRightTrigger"
+    | "GamepadRightTrigger2"
+    | "GamepadSelect"
+    | "GamepadStart"
+    | "GamepadMode"
+    | "GamepadLeftThumb"
+    | "GamepadRightThumb"
+    | "GamepadDPadUp"
+    | "GamepadDPadDown"
+    | "GamepadDPadLeft"
+    | "GamepadDPadRight"
+    | "GamepadLeftStickUp"
+    | "GamepadLeftStickDown"
+    | "GamepadLeftStickLeft"
+    | "GamepadLeftStickRight";
 
   export interface KeyEvent {
     type: "key";
@@ -175,7 +189,10 @@ declare module "deflorta" {
     error: unknown;
   }
 
-  export type EngineEvent = EngineEvents[Exclude<keyof EngineEvents, "backgroundClick" | "error">] | TimerEvent | { type: "storageError"; message: string };
+  export type EngineEvent =
+    | EngineEvents[Exclude<keyof EngineEvents, "backgroundClick" | "error">]
+    | TimerEvent
+    | { type: "storageError"; message: string };
 
   /**
    * Subscribes to an engine event. Returning `true` stops later listeners.
@@ -185,10 +202,16 @@ declare module "deflorta" {
     type: K,
     fn: (event: EngineEvents[K]) => boolean | void,
   ): () => void;
-  export function on(type: string, fn: (event: any) => boolean | void): () => void;
+  export function on(
+    type: string,
+    fn: (event: any) => boolean | void,
+  ): () => void;
 
   export interface NativeModules {
-    log(level: "error" | "warn" | "info" | "debug" | "trace", message: string): void;
+    log(
+      level: "error" | "warn" | "info" | "debug" | "trace",
+      message: string,
+    ): void;
     connect(dispatch: (event: EngineEvent) => void, flush: () => void): void;
     readonly files: Readonly<{ readText(path: string): string | null }>;
     readonly storage: Readonly<{
@@ -200,7 +223,10 @@ declare module "deflorta" {
       remove(name: string): boolean;
       list(): StorageEntry[];
     }>;
-    readonly timers: Readonly<{ set(id: number, ms: number): void; clear(id: number): void }>;
+    readonly timers: Readonly<{
+      set(id: number, ms: number): void;
+      clear(id: number): void;
+    }>;
     readonly discord: Readonly<{
       setActivity(activity: DiscordActivity): void;
       clearActivity(): void;
@@ -286,7 +312,10 @@ declare module "deflorta" {
     options?: { baseSize?: number },
   ): { spans: Span[]; noWait: boolean };
   export function plainText(markup: unknown): string;
-  export function translations(language: string, table: Record<string, string | null>): void;
+  export function translations(
+    language: string,
+    table: Record<string, string | null>,
+  ): void;
   /** Translates into the current language (unchanged when untranslated). */
   export function _(source: string): string;
   export function missingTranslations(): string[];
@@ -325,7 +354,8 @@ declare module "deflorta" {
     | "space-between"
     | "space-around"
     | "space-evenly";
-  export type Ease = "linear" | "ease" | "easein" | "easeout" | "easeinout" | "bounce";
+  export type Ease =
+    "linear" | "ease" | "easein" | "easeout" | "easeinout" | "bounce";
 
   export interface Style {
     display?: "flex" | "grid" | "none";
@@ -493,11 +523,16 @@ declare module "deflorta" {
   }
   export type Element = NativeElement | ComponentElement;
   /** Nested arrays and fragments are supported; empty children are skipped. */
-  export type Child = Element | string | number | Child[] | null | undefined | boolean;
+  export type Child =
+    Element | string | number | Child[] | null | undefined | boolean;
   export type Component<P = {}> = (props: P) => Child;
-  export type TextChild = string | number | TextChild[] | null | undefined | boolean;
+  export type TextChild =
+    string | number | TextChild[] | null | undefined | boolean;
   export type StyleProp = Style | StyleProp[] | null | undefined | false;
-  export interface UIProps extends Omit<ElementProps, "key" | "style" | "hover" | "onClick"> {
+  export interface UIProps extends Omit<
+    ElementProps,
+    "key" | "style" | "hover" | "onClick"
+  > {
     key?: string | number;
     style?: StyleProp;
     hover?: StyleProp;
@@ -576,16 +611,36 @@ declare module "deflorta" {
   export function TextInput(props: TextInputProps): InputElement;
   export function Pressable(props: ViewProps): BoxElement;
 
-  export function Fragment(props: { children?: Child; key?: string | number }): Child;
-  export function createElement<P>(type: Component<P>, props: P | null, ...children: Child[]): ComponentElement;
+  export function Fragment(props: {
+    children?: Child;
+    key?: string | number;
+  }): Child;
+  export function createElement<P>(
+    type: Component<P>,
+    props: P | null,
+    ...children: Child[]
+  ): ComponentElement;
   export type StateSetter<S> = (value: S | ((previous: S) => S)) => void;
   /** Local UI state; setters schedule rendering automatically. Use store for saved story state. */
   export function useState<S>(initial: S | (() => S)): [S, StateSetter<S>];
-  export function useState<S = undefined>(): [S | undefined, StateSetter<S | undefined>];
-  export function useReducer<S, A>(reducer: (state: S, action: A) => S, initial: S): [S, (action: A) => void];
-  export function useReducer<S, A, I>(reducer: (state: S, action: A) => S, initial: I, init: (value: I) => S): [S, (action: A) => void];
+  export function useState<S = undefined>(): [
+    S | undefined,
+    StateSetter<S | undefined>,
+  ];
+  export function useReducer<S, A>(
+    reducer: (state: S, action: A) => S,
+    initial: S,
+  ): [S, (action: A) => void];
+  export function useReducer<S, A, I>(
+    reducer: (state: S, action: A) => S,
+    initial: I,
+    init: (value: I) => S,
+  ): [S, (action: A) => void];
   /** Runs after native commits; cleanup runs before changed dependencies and on unmount. */
-  export function useEffect(effect: () => void | (() => void), deps?: readonly unknown[]): void;
+  export function useEffect(
+    effect: () => void | (() => void),
+    deps?: readonly unknown[],
+  ): void;
   export function useRef<T>(initial: T): { current: T };
   /**
    * Recomputes the value when dependencies change. A memoized element keeps its
@@ -593,7 +648,10 @@ declare module "deflorta" {
    * across `invalidate()`.
    */
   export function useMemo<T>(factory: () => T, deps?: readonly unknown[]): T;
-  export function useCallback<T extends (...args: any[]) => any>(callback: T, deps?: readonly unknown[]): T;
+  export function useCallback<T extends (...args: any[]) => any>(
+    callback: T,
+    deps?: readonly unknown[],
+  ): T;
 
   export interface ScreenOptions {
     /** Stacking order; higher is on top. */
@@ -741,7 +799,9 @@ declare module "deflorta" {
   export function hideScreen(name: string): void;
   export function isShown(name: string): boolean;
   /** Names and props of shown screens accepted by `filter`, bottom to top. */
-  export function shownScreens(filter?: (name: string) => boolean): { name: string; props: any }[];
+  export function shownScreens(
+    filter?: (name: string) => boolean,
+  ): { name: string; props: any }[];
   /** Replaces every shown screen accepted by `filter` with `list`. */
   export function replaceScreens(
     list: { name: string; props?: unknown }[],
@@ -777,7 +837,10 @@ declare module "deflorta" {
   }
 
   /** Creates a centered notification pill, separate from saved story screens. */
-  export function notify(message: string, options?: NotificationOptions): NotificationHandle;
+  export function notify(
+    message: string,
+    options?: NotificationOptions,
+  ): NotificationHandle;
 
   /** Places the image's anchor at xalign/yalign of the screen. */
   export interface Position {
@@ -794,7 +857,11 @@ declare module "deflorta" {
   export const truecenter: Readonly<Position>;
   export const offscreenleft: Readonly<Position>;
   export const offscreenright: Readonly<Position>;
-  export function at(xalign: number, yalign?: number, extra?: { zoom?: number; rotate?: number }): Position;
+  export function at(
+    xalign: number,
+    yalign?: number,
+    extra?: { zoom?: number; rotate?: number },
+  ): Position;
 
   type AnimationValues = Omit<Animation, "dur" | "ease">;
 
@@ -818,7 +885,11 @@ declare module "deflorta" {
   /** Slides a shown image to its new position: `show(name, { at, with: move() })`. */
   export function move(dur?: number, ease?: Ease): Transition;
   /** Reveals in the order of the mask image's brightness (dark first). */
-  export function imageDissolve(mask: string, dur?: number, ramp?: number): Transition;
+  export function imageDissolve(
+    mask: string,
+    dur?: number,
+    ramp?: number,
+  ): Transition;
   export function wipeleft(dur?: number): Transition;
   export function wiperight(dur?: number): Transition;
   export function wipeup(dur?: number): Transition;
@@ -868,20 +939,29 @@ declare module "deflorta" {
   export function parallel(...programs: Atl[]): Atl;
   export function shake(strength?: number, dur?: number): Atl;
   export function bob(height?: number, period?: number): Atl;
+  export function scale(factor?: number): Atl;
 
   /**
    * Declares an image. The first word of the name is its tag: showing
    * "eileen happy" replaces a shown "eileen …". Undeclared names resolve to
    * `images/<name>.png`.
    */
-  export function image(name: string, src: string, options?: { zoom?: number }): void;
+  export function image(
+    name: string,
+    src: string,
+    options?: { zoom?: number },
+  ): void;
 
   export type Layer =
     | { src: string }
     | { group: string; options: Record<string, string>; default?: string }
     | { attribute: string; src: string };
 
-  export function layeredImage(tag: string, layers: Layer[], options?: { zoom?: number }): void;
+  export function layeredImage(
+    tag: string,
+    layers: Layer[],
+    options?: { zoom?: number },
+  ): void;
 
   export interface ShowOptions {
     at?: Position;
@@ -895,14 +975,22 @@ declare module "deflorta" {
   export function show(name: string, options?: ShowOptions): void;
   export function hide(name: string, options?: { with?: Transition }): void;
   /** Clears the scene, optionally showing a background, and hides the dialogue window. */
-  export function scene(name?: string | null, options?: { with?: Transition }): void;
+  export function scene(
+    name?: string | null,
+    options?: { with?: Transition },
+  ): void;
   export function preload(...names: string[]): void;
 
   /** Background music; saved with the scene. */
   export const music: Readonly<{
     play(
       file: string,
-      options?: { loop?: boolean; fadeIn?: number; fadeOut?: number; volume?: number },
+      options?: {
+        loop?: boolean;
+        fadeIn?: number;
+        fadeOut?: number;
+        volume?: number;
+      },
     ): void;
     stop(options?: { fadeOut?: number }): void;
   }>;
@@ -968,7 +1056,10 @@ declare module "deflorta" {
   export function randInt(min: number, max: number): number;
 
   /** Declares a label. `"start"` begins a new game; `"splashscreen"` runs at boot. */
-  export function label(name: string, fn: (...args: any[]) => Promise<unknown> | unknown): void;
+  export function label(
+    name: string,
+    fn: (...args: any[]) => Promise<unknown> | unknown,
+  ): void;
   /** Transfers control to another label, ending the current one. */
   export function jump(name: string): never;
   /** Ends the story and returns to the main menu, as when the last label finishes. */
@@ -1000,9 +1091,15 @@ declare module "deflorta" {
       choices: Choice<T>[],
       options?: Omit<MenuOptions, "who">,
     ): Promise<T>;
-    menu<const T = string>(choices: Choice<T>[], options?: Omit<MenuOptions, "who">): Promise<T>;
+    menu<const T = string>(
+      choices: Choice<T>[],
+      options?: Omit<MenuOptions, "who">,
+    ): Promise<T>;
     /** `prompt()` with the question asked by this character. */
-    prompt(question: string, options?: Omit<PromptOptions, "who">): Promise<string>;
+    prompt(
+      question: string,
+      options?: Omit<PromptOptions, "who">,
+    ): Promise<string>;
   }
 
   /** Creates a speaker. Extra options reach custom say screens. */
@@ -1016,7 +1113,11 @@ declare module "deflorta" {
   export function voice(file: string): void;
 
   export function say(text: string): Promise<void>;
-  export function say(who: string | Who | null, text: string, options?: SayOptions): Promise<void>;
+  export function say(
+    who: string | Who | null,
+    text: string,
+    options?: SayOptions,
+  ): Promise<void>;
 
   /** Waits for `seconds`, or for a click when omitted. */
   export function pause(seconds?: number): Promise<void>;
@@ -1042,7 +1143,10 @@ declare module "deflorta" {
    * Shows choice labels and resolves with the selected action. Literal actions
    * keep their types: choices with actions "yes" and "no" resolve to `"yes" | "no"`.
    */
-  export function menu<const T = string>(choices: Choice<T>[], options?: MenuOptions): Promise<T>;
+  export function menu<const T = string>(
+    choices: Choice<T>[],
+    options?: MenuOptions,
+  ): Promise<T>;
   export function menu<const T = string>(
     prompt: string | null,
     choices: Choice<T>[],
@@ -1058,10 +1162,16 @@ declare module "deflorta" {
   }
 
   /** Asks the player to type text; resolves with the trimmed answer. */
-  export function prompt(question: string, options?: PromptOptions): Promise<string>;
+  export function prompt(
+    question: string,
+    options?: PromptOptions,
+  ): Promise<string>;
 
   /** Plays a full-screen video until it ends or, if skippable, the player clicks. */
-  export function playMovie(src: string, options?: { skippable?: boolean }): Promise<void>;
+  export function playMovie(
+    src: string,
+    options?: { skippable?: boolean },
+  ): Promise<void>;
 
   export interface Checkpoint<T> {
     kind: string;
@@ -1107,9 +1217,14 @@ declare module "deflorta" {
   /** True when the story is waiting for the player and can be saved. */
   export function canSave(): boolean;
   /** Saves to a slot name (letters, digits, `-`, `_`), with a thumbnail by default. */
-  export function saveGame(slot: string, options?: { thumbnail?: boolean }): boolean;
+  export function saveGame(
+    slot: string,
+    options?: { thumbnail?: boolean },
+  ): boolean;
   export function loadGame(slot: string): boolean;
-  export function saveInfo(slot: string): { time: number; preview: string; thumbnail: string } | null;
+  export function saveInfo(
+    slot: string,
+  ): { time: number; preview: string; thumbnail: string } | null;
   export function deleteSave(slot: string): void;
   export function quickSave(): boolean;
   export function quickLoad(): boolean;
@@ -1137,7 +1252,10 @@ declare module "deflorta" {
 
   /** Keyboard and gamepad bindings; screen-specific keys take precedence. */
   export const keymap: Record<string, ActionName | string>;
-  export const actions: Record<ActionName, (event?: KeyEvent | ClickEvent | WheelEvent) => void> &
+  export const actions: Record<
+    ActionName,
+    (event?: KeyEvent | ClickEvent | WheelEvent) => void
+  > &
     Record<string, (event?: unknown) => void>;
 }
 
@@ -1162,7 +1280,13 @@ declare module "deflorta/core" {
 }
 
 declare module "deflorta/text" {
-  export { parseMarkup, plainText, translations, _, missingTranslations } from "deflorta";
+  export {
+    parseMarkup,
+    plainText,
+    translations,
+    _,
+    missingTranslations,
+  } from "deflorta";
   /** Switches the translation table (null: source language). */
   export function useLanguage(language: string | null): void;
 }
@@ -1231,13 +1355,21 @@ declare module "deflorta/ui" {
 declare module "deflorta/jsx-runtime" {
   export { Fragment } from "deflorta";
   import type { Component, ComponentElement } from "deflorta";
-  export function jsx<P>(type: Component<P>, props: P, key?: string | number): ComponentElement;
+  export function jsx<P>(
+    type: Component<P>,
+    props: P,
+    key?: string | number,
+  ): ComponentElement;
   export const jsxs: typeof jsx;
   export namespace JSX {
     export type Element = import("deflorta").Element;
     export type ElementType = Component<any>;
-    export interface ElementChildrenAttribute { children: {}; }
-    export interface IntrinsicAttributes { key?: string | number; }
+    export interface ElementChildrenAttribute {
+      children: {};
+    }
+    export interface IntrinsicAttributes {
+      key?: string | number;
+    }
   }
 }
 
@@ -1271,6 +1403,7 @@ declare module "deflorta/scene" {
     parallel,
     shake,
     bob,
+    scale,
     show,
     hide,
     preload,
@@ -1293,13 +1426,19 @@ declare module "deflorta/scene" {
     bg: string | null;
     sprites: Sprite[];
     music: { file: string; loop: boolean; volume: number } | null;
-    nvl: { who: { name: string | null; color?: string } | null; what: string }[];
+    nvl: {
+      who: { name: string | null; color?: string } | null;
+      what: string;
+    }[];
   };
   export function resetScene(): void;
   export function restoreScene(data: unknown): void;
   export function setReplayCheck(fn: () => boolean): void;
   /** Clears the scene and optionally shows a background (keeps the dialogue window). */
-  export function setScene(name?: string | null, options?: { with?: Transition }): void;
+  export function setScene(
+    name?: string | null,
+    options?: { with?: Transition },
+  ): void;
   export function imageSources(name: string): string[];
 }
 
@@ -1364,15 +1503,23 @@ declare module "deflorta/story" {
 }
 
 declare module "deflorta/notifications" {
-  export { notify, NotificationHandle, NotificationOptions, NotificationState, NotificationUpdate } from "deflorta";
+  export {
+    notify,
+    NotificationHandle,
+    NotificationOptions,
+    NotificationState,
+    NotificationUpdate,
+  } from "deflorta";
 }
 
 // Globals provided by the engine.
 declare namespace JSX {
   type Element = import("deflorta/jsx-runtime").JSX.Element;
   type ElementType = import("deflorta/jsx-runtime").JSX.ElementType;
-  type ElementChildrenAttribute = import("deflorta/jsx-runtime").JSX.ElementChildrenAttribute;
-  type IntrinsicAttributes = import("deflorta/jsx-runtime").JSX.IntrinsicAttributes;
+  type ElementChildrenAttribute =
+    import("deflorta/jsx-runtime").JSX.ElementChildrenAttribute;
+  type IntrinsicAttributes =
+    import("deflorta/jsx-runtime").JSX.IntrinsicAttributes;
 }
 
 declare var console: {
@@ -1382,5 +1529,9 @@ declare var console: {
   warn(...values: unknown[]): void;
   error(...values: unknown[]): void;
 };
-declare function setTimeout<A extends unknown[]>(fn: (...args: A) => void, ms?: number, ...args: A): number;
+declare function setTimeout<A extends unknown[]>(
+  fn: (...args: A) => void,
+  ms?: number,
+  ...args: A
+): number;
 declare function clearTimeout(id: number): void;
