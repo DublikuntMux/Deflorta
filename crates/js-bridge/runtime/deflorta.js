@@ -96,6 +96,7 @@ export {
   checkpoint,
   defaults,
   deleteSave,
+  end,
   endGame,
   history,
   inGame,

@@ -697,7 +697,10 @@ let visits = 0;
 const lookup = { a: 1 };
 const alias = store;
 defaults({ items: new Map(), nested: { when: new Date() }, fine: [1, 'two', null] });
+const typed = defaults({ score: 0 });
 label('start', async () => {
+  typed.score += 1;
+  typed.pet = () => {};
   store.callback = greet;
   store.list.push(onWin);
   api.store.hero = new Hero();
@@ -730,11 +733,15 @@ label('start', async () => {
         "module variable 'lookup'",
         "module variable 'party'",
         "timers in a label",
-        "7 errors",
+        "8 errors",
     ] {
         assert!(report.contains(expected), "{expected}: {report}");
     }
-    for unexpected in ["module variable 'alias'", "module variable 'local'"] {
+    for unexpected in [
+        "module variable 'alias'",
+        "module variable 'local'",
+        "module variable 'typed'",
+    ] {
         assert!(!report.contains(unexpected), "{unexpected}: {report}");
     }
 }
@@ -863,6 +870,8 @@ label("start", async () => {
   await line("Narration");
   await menu("Choose", [{ label: "Left", action: "left-action" }, { label: "Right", action: "right-action" }]);
   await menu([{ label: "No prompt", action: "no-prompt-action" }]);
+  await guide.menu("Guide asks", [{ label: "Guide choice", action: "guide-action" }]);
+  await guide.prompt("Guide question");
   tr("Explicit");
 });
 "#,
@@ -885,6 +894,9 @@ label("start", async () => {
         "Left",
         "Right",
         "No prompt",
+        "Guide asks",
+        "Guide choice",
+        "Guide question",
         "Explicit",
         "Start",
     ] {
@@ -893,7 +905,12 @@ label("start", async () => {
             "missing {key}"
         );
     }
-    for action in ["left-action", "right-action", "no-prompt-action"] {
+    for action in [
+        "left-action",
+        "right-action",
+        "no-prompt-action",
+        "guide-action",
+    ] {
         assert!(table().get(action).is_none(), "translated action {action}");
     }
     let missing = success(&cli(["translate", "missing", "uk", "-p", project.path()]));

@@ -35,10 +35,16 @@ import {
 export const store = {};
 const storeDefaults = {};
 
+// Each call declares its own keys, so modules can declare their variables
+// separately. Returns `store`, which the typings narrow to the declared keys.
 export function defaults(values) {
+  for (const k of Object.keys(values))
+    if (Object.hasOwn(storeDefaults, k))
+      throw new Error(`store default '${k}' is declared twice`);
   Object.assign(storeDefaults, clone(values));
   for (const [k, v] of Object.entries(values))
     if (!(k in store)) store[k] = clone(v);
+  return store;
 }
 
 function clone(value) {
@@ -161,6 +167,11 @@ class ReplayMismatch extends Error {}
 
 export function jump(name) {
   throw new Jump(name);
+}
+
+// Ends the story as if the current label returned at the top level.
+export function end() {
+  throw new Jump(null);
 }
 
 export async function call(name, ...args) {
@@ -466,6 +477,11 @@ export function character(name, options = {}) {
       ? say(who, String.raw(first, ...rest))
       : say(who, first, rest[0]);
   speak.who = who;
+  speak.menu = (question, choices, options) =>
+    Array.isArray(question)
+      ? menu(question, { ...choices, who })
+      : menu(question, choices, { ...options, who });
+  speak.prompt = (question, options) => prompt(question, { ...options, who });
   return speak;
 }
 
@@ -511,7 +527,12 @@ export function say(who, what, options = {}) {
     const revealKey = ++revealSeq;
     if (nvl) {
       hideScreen("say");
-      showScreen("nvl", { lines: scene.nvl, cps: textSpeed(), revealKey, ...options });
+      showScreen("nvl", {
+        lines: scene.nvl,
+        cps: textSpeed(),
+        revealKey,
+        ...options,
+      });
     } else {
       hideScreen("nvl");
       showScreen("say", {
@@ -571,16 +592,19 @@ export async function menu(prompt, choices, options = {}) {
     choices = prompt;
     prompt = null;
   }
-  const nvl = options.nvl ?? scene.nvl.length > 0;
+  const who = options.who ?? null;
+  const speaker =
+    who?.name != null ? { name: who.name, color: who.color } : null;
+  const nvl = options.nvl ?? who?.nvl ?? scene.nvl.length > 0;
   const items = choices.filter((c) => c.if === undefined || c.if);
   if (prompt) {
     history.push({
-      who: null,
+      who: speaker,
       what: String(prompt),
       root: run.root?.id,
       index: run.count,
     });
-    if (nvl) scene.nvl = [...scene.nvl, { who: null, what: String(prompt) }];
+    if (nvl) scene.nvl = [...scene.nvl, { who: speaker, what: String(prompt) }];
   }
   const index = await checkpoint(
     "menu",
@@ -605,7 +629,7 @@ export async function menu(prompt, choices, options = {}) {
       hideScreen("nvl");
       if (prompt)
         showScreen("say", {
-          who: null,
+          who,
           what: String(prompt),
           cps: textSpeed(),
           revealKey: ++revealSeq,
@@ -634,12 +658,18 @@ export async function menu(prompt, choices, options = {}) {
 
 export function prompt(
   question,
-  { default: initial = "", maxLength = 32, allowEmpty = false } = {},
+  {
+    default: initial = "",
+    maxLength = 32,
+    allowEmpty = false,
+    who = null,
+  } = {},
 ) {
   return checkpoint(
     "input",
     (pending) => {
       showScreen("input", {
+        who,
         question,
         value: initial,
         maxLength,
@@ -943,7 +973,8 @@ export const actions = {
     if (event.down) heldSkipKeys.add(event.key);
     else heldSkipKeys.delete(event.key);
     skipHeld = heldSkipKeys.size > 0;
-    if (skipHeld && event.down && !event.repeat && inGame() && !storyBlocked()) advance();
+    if (skipHeld && event.down && !event.repeat && inGame() && !storyBlocked())
+      advance();
     syncAutomaticAdvance();
     invalidate();
   },
@@ -984,7 +1015,8 @@ export const actions = {
   auto() {
     prefs.autoForward = !prefs.autoForward;
     savePrefs();
-    if (prefs.autoForward && run.pending?.kind === "say" && !storyBlocked()) advance();
+    if (prefs.autoForward && run.pending?.kind === "say" && !storyBlocked())
+      advance();
   },
   hideUi() {
     setUiHidden(true);
@@ -1002,28 +1034,49 @@ export const actions = {
 };
 
 const GLOBAL_ACTIONS = new Set(["fullscreen", "selfVoicing"]);
-const FOCUS_ACTIONS = new Set(["confirm", "focusUp", "focusDown", "focusLeft", "focusRight"]);
+const FOCUS_ACTIONS = new Set([
+  "confirm",
+  "focusUp",
+  "focusDown",
+  "focusLeft",
+  "focusRight",
+]);
 
 setGamepadInput((event, modal = false) => {
   const action = keymap[event.key];
   // Releases must clear held skipping even when a modal screen opened, or
   // when a game changed the binding while the trigger was held.
   if (!event.down) {
-    if (heldSkipKeys.has(event.key) || action === "skipHeld") actions.skipHeld(event);
+    if (heldSkipKeys.has(event.key) || action === "skipHeld")
+      actions.skipHeld(event);
     return modal;
   }
   if (!action) return modal;
-  if (modal && !FOCUS_ACTIONS.has(action) && action !== "menu" && !GLOBAL_ACTIONS.has(action))
+  if (
+    modal &&
+    !FOCUS_ACTIONS.has(action) &&
+    action !== "menu" &&
+    !GLOBAL_ACTIONS.has(action)
+  )
     return true;
-  if (FOCUS_ACTIONS.has(action) || action === "menu" || GLOBAL_ACTIONS.has(action) || inGame())
+  if (
+    FOCUS_ACTIONS.has(action) ||
+    action === "menu" ||
+    GLOBAL_ACTIONS.has(action) ||
+    inGame()
+  )
     actions[action]?.(event);
   return modal;
 });
 
 on("backgroundClick", (event) => {
-  if (event.button === "right") actions.menu(event);
-  else if (event.button === "middle") inGame() && actions.hideUi();
-  else if (inGame()) actions.advance(event);
+  if (event.button === "right") {
+    actions.menu(event);
+  } else if (event.button === "middle") {
+    if (inGame()) actions.hideUi();
+  } else if (inGame()) {
+    actions.advance(event);
+  }
 });
 
 on("key", (event) => {
@@ -1139,8 +1192,11 @@ function choiceMatches(item, label) {
 
 setInspector((request) => {
   if (request?.type === "choose") {
-    const item = activeChoiceItems().find((c) => choiceMatches(c, request.label));
-    if (!item || typeof item.select !== "function") return JSON.stringify(false);
+    const item = activeChoiceItems().find((c) =>
+      choiceMatches(c, request.label),
+    );
+    if (!item || typeof item.select !== "function")
+      return JSON.stringify(false);
     item.select();
     return JSON.stringify(true);
   }

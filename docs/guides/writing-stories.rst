@@ -17,11 +17,9 @@ as an awaited tagged template. Use ``say(text)`` for narration.
 
 .. code-block:: javascript
 
-   import {
-     character, defaults, jump, label, menu, say, store,
-   } from "deflorta";
+   import { character, defaults, jump, label, menu, say } from "deflorta";
 
-   defaults({ trust: 0 });
+   const store = defaults({ trust: 0 });
    const eileen = character("Eileen", { color: "#f4b6d2" });
 
    label("start", async () => {
@@ -40,8 +38,11 @@ as an awaited tagged template. Use ``say(text)`` for narration.
 
 Menu choices must be objects with ``label`` and ``action`` fields. ``menu``
 returns the selected choice's ``action``; an optional ``if`` field controls
-whether the choice is visible. ``prompt(question, options)`` asks for text
-input.
+whether the choice is visible; editors type the result as the union of the
+literal actions, here ``"hi" | "silent"``. ``prompt(question, options)`` asks
+for text input. ``eileen.menu(...)`` and ``eileen.prompt(...)`` let a
+character ask the question. ``end()`` ends the story from anywhere and returns
+to the main menu.
 ``pause(seconds)`` waits for time; ``pause()`` waits for a click.
 
 Keep story state in store
@@ -51,7 +52,17 @@ Loading and rollback restore a snapshot and re-run the current label with
 recorded inputs. Follow these rules so replay reaches the same result:
 
 * Keep mutable story state in ``store``, with defaults declared using
-  ``defaults({...})``. Values must be JSON serializable.
+  ``defaults({...})``. Values must be JSON serializable. ``defaults`` returns
+  ``store`` typed by its values; assign it to a constant, such as
+  ``const store = defaults({...})``, for checked access. Each module may
+  declare its own variables with another ``defaults`` call. Annotate the
+  constant when a variable holds a union, such as a value that starts as
+  ``null``:
+
+  .. code-block:: javascript
+
+     /** @type {{ mood: "calm" | "angry", partner: string | null }} */
+     const store = defaults({ mood: "calm", partner: null });
 * Use ``random()`` or ``randInt(min, max)`` for story randomness. Avoid
   ``Math.random()`` and branching on the current date or time.
 * Await engine functions such as ``say``, ``menu``, ``pause``, and ``call``.

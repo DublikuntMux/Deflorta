@@ -146,8 +146,13 @@ fn classify(
         Some(Target::Local(k, symbol)) if characters.contains(&(k, symbol)) => Callee::Character,
         _ => match callee.get_inner_expression() {
             Expression::StaticMemberExpression(member) => {
+                let method = member.property.name.as_str();
                 match classify(graph, m, characters, builtins, &member.object) {
-                    Callee::Api(name) => Callee::Method(name, member.property.name.to_string()),
+                    Callee::Api(name) => Callee::Method(name, method.to_owned()),
+                    // `eileen.menu(…)` and `eileen.prompt(…)` take the API's arguments.
+                    Callee::Character if matches!(method, "menu" | "prompt") => {
+                        Callee::Api(method.to_owned())
+                    }
                     _ => Callee::Other,
                 }
             }
@@ -519,6 +524,9 @@ impl<'a> Analyzer<'_, 'a> {
                     };
                 }
                 Some(Target::Local(k, symbol)) => {
+                    if self.is_store_view(k, symbol) {
+                        return Some(Owner::Saved("store"));
+                    }
                     return (!self.is_alias(k, symbol)).then_some(Owner::Module(k, symbol));
                 }
                 Some(_) => return None,
@@ -539,6 +547,17 @@ impl<'a> Analyzer<'_, 'a> {
         AstKind::VariableDeclarator(d) if d.init.as_ref().is_some_and(|init| {
             let init = init.get_inner_expression();
             matches!(init, Expression::Identifier(_)) || init.is_member_expression()
+        }))
+    }
+
+    /// A binding initialized from `defaults(…)`, which returns `store`.
+    fn is_store_view(&self, k: usize, symbol: SymbolId) -> bool {
+        let semantic = &self.graph.modules[k].semantic;
+        matches!(semantic.symbol_declaration(symbol).kind(),
+        AstKind::VariableDeclarator(d) if d.init.as_ref().is_some_and(|init| {
+            matches!(init.get_inner_expression(), Expression::CallExpression(call)
+                if matches!(classify(self.graph, k, self.characters, self.builtins, &call.callee),
+                    Callee::Api(name) if name == "defaults"))
         }))
     }
 

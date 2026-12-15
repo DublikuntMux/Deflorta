@@ -1,9 +1,4 @@
-import {
-  config,
-  native,
-  on,
-  storage,
-} from "deflorta/core";
+import { config, native, on, storage } from "deflorta/core";
 import {
   FILL,
   View,
@@ -159,7 +154,11 @@ screen(
         <View
           key="nvl-choices"
           enter={{ dur: 0.2, opacity: 0 }}
-          style={{ flexDirection: "column", gap: 4, margin: { top: 6, right: -16, left: -16 } }}
+          style={{
+            flexDirection: "column",
+            gap: 4,
+            margin: { top: 6, right: -16, left: -16 },
+          }}
         >
           {items.map((item, i) => (
             <Button
@@ -311,6 +310,7 @@ screen(
           borderColor: theme.panelBorder,
         }}
       >
+        {props.who?.name != null && <NameText who={props.who} />}
         <Text style={{ fontSize: 24, color: theme.text }}>
           {_(props.question)}
         </Text>
@@ -421,7 +421,11 @@ screen(
             {entry.voice && (
               <View
                 onPress={() => native.audio.voice(entry.voice)}
-                style={{ padding: { top: 2, right: 8, bottom: 2, left: 8 }, radius: 6, alignSelf: "flex-start" }}
+                style={{
+                  padding: { top: 2, right: 8, bottom: 2, left: 8 },
+                  radius: 6,
+                  alignSelf: "flex-start",
+                }}
                 hover={{ background: "#ffffff20" }}
               >
                 <Text style={{ fontSize: 15, color: theme.mutedText }}>
@@ -780,7 +784,10 @@ function PrefsPage() {
       {languages.length > 1 && (
         <ChoiceRow
           label={_("Language")}
-          options={languages.map((l) => ({ label: l.name, action: l.id ?? null }))}
+          options={languages.map((l) => ({
+            label: l.name,
+            action: l.id ?? null,
+          }))}
           current={prefs.language}
           apply={setLanguage}
         />

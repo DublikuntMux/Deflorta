@@ -133,7 +133,9 @@ const missing = new Set();
 
 export function _(source) {
   if (!current) return source;
-  const translated = Object.hasOwn(current, source) ? current[source] : undefined;
+  const translated = Object.hasOwn(current, source)
+    ? current[source]
+    : undefined;
   if (typeof translated !== "string") {
     missing.add(source);
     return source;

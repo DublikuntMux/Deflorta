@@ -225,7 +225,8 @@ export function createRenderer() {
           "Use native UI components such as View and Text, or a function component",
         );
       }
-      if (type[HOST]) return resolve(type(props), `${path}/render`, key ?? inheritedKey);
+      if (type[HOST])
+        return resolve(type(props), `${path}/render`, key ?? inheritedKey);
       let instance = instances.get(path);
       if (instance && instance.type !== type) {
         dispose(path);

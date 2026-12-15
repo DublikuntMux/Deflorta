@@ -61,9 +61,10 @@ Create and run a project
 
 ``create`` writes a playable story, fonts and their license, editor declarations
 (``deflorta.d.ts``), and ``jsconfig.json``. Open ``mygame/main.js`` in your
-editor. Completion and JavaScript type checking use the generated declarations.
-Refresh them after an engine update with ``deflorta types mygame``; this command
-preserves an existing editor configuration.
+editor. Completion and JavaScript type checking use the generated declarations
+with TypeScript 7 in strict mode, targeting ES2025 as supported by the embedded
+SpiderMonkey. Refresh them after an engine update with ``deflorta types mygame``;
+this command preserves an existing editor configuration.
 
 Write a small story
 -------------------

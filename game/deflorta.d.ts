@@ -655,6 +655,8 @@ declare module "deflorta" {
 
   /** Props passed to the `"input"` screen. */
   export interface InputScreenProps {
+    /** Speaker asking the question, or null. */
+    who: Who | null;
     /** Source prompt string; translate with `_()` when rendering. */
     question: string;
     value: string;
@@ -920,8 +922,20 @@ declare module "deflorta" {
   }
 
   export const store: Store;
-  /** Declares default store values, applied when a new game starts. */
-  export function defaults(values: Partial<Store>): void;
+  /**
+   * Declares default store values, applied when a new game starts, and returns
+   * `store` typed by them: `const store = defaults({ trust: 0 })`. Call it once
+   * per group of variables; declaring a key twice throws.
+   *
+   * Types are inferred from the values. Annotate the result to allow unions,
+   * such as variables that start as `null` or hold one of several strings:
+   *
+   * ```js
+   * /** @type {{ mood: "calm" | "angry", partner: string | null }} *\/
+   * const store = defaults({ mood: "calm", partner: null });
+   * ```
+   */
+  export function defaults<T extends object>(values: T): T;
   export const persistent: Persistent;
   export function savePersistent(): void;
 
@@ -957,6 +971,8 @@ declare module "deflorta" {
   export function label(name: string, fn: (...args: any[]) => Promise<unknown> | unknown): void;
   /** Transfers control to another label, ending the current one. */
   export function jump(name: string): never;
+  /** Ends the story and returns to the main menu, as when the last label finishes. */
+  export function end(): never;
   /** Runs another label and returns when it finishes. */
   export function call(name: string, ...args: unknown[]): Promise<unknown>;
 
@@ -978,6 +994,15 @@ declare module "deflorta" {
     (text: string, options?: SayOptions): Promise<void>;
     (strings: TemplateStringsArray, ...values: unknown[]): Promise<void>;
     readonly who: Who;
+    /** `menu()` with the prompt spoken by this character. */
+    menu<const T = string>(
+      prompt: string | null,
+      choices: Choice<T>[],
+      options?: Omit<MenuOptions, "who">,
+    ): Promise<T>;
+    menu<const T = string>(choices: Choice<T>[], options?: Omit<MenuOptions, "who">): Promise<T>;
+    /** `prompt()` with the question asked by this character. */
+    prompt(question: string, options?: Omit<PromptOptions, "who">): Promise<string>;
   }
 
   /** Creates a speaker. Extra options reach custom say screens. */
@@ -1005,25 +1030,35 @@ declare module "deflorta" {
 
   export interface MenuOptions {
     /**
-     * Shows the prompt and choices on the NVL page. Defaults to true while the
-     * NVL page has lines.
+     * Shows the prompt and choices on the NVL page. Defaults to the speaker's
+     * `nvl`, otherwise to true while the NVL page has lines.
      */
     nvl?: boolean;
+    /** Speaker of the prompt; `eileen.menu(…)` sets it. */
+    who?: Who | null;
   }
 
-  /** Shows choice labels and resolves with the selected action. */
-  export function menu<T = string>(choices: Choice<T>[], options?: MenuOptions): Promise<T>;
-  export function menu<T = string>(
+  /**
+   * Shows choice labels and resolves with the selected action. Literal actions
+   * keep their types: choices with actions "yes" and "no" resolve to `"yes" | "no"`.
+   */
+  export function menu<const T = string>(choices: Choice<T>[], options?: MenuOptions): Promise<T>;
+  export function menu<const T = string>(
     prompt: string | null,
     choices: Choice<T>[],
     options?: MenuOptions,
   ): Promise<T>;
 
+  export interface PromptOptions {
+    default?: string;
+    maxLength?: number;
+    allowEmpty?: boolean;
+    /** Speaker of the question; `eileen.prompt(…)` sets it. */
+    who?: Who | null;
+  }
+
   /** Asks the player to type text; resolves with the trimmed answer. */
-  export function prompt(
-    question: string,
-    options?: { default?: string; maxLength?: number; allowEmpty?: boolean },
-  ): Promise<string>;
+  export function prompt(question: string, options?: PromptOptions): Promise<string>;
 
   /** Plays a full-screen video until it ends or, if skippable, the player clicks. */
   export function playMovie(src: string, options?: { skippable?: boolean }): Promise<void>;
@@ -1281,6 +1316,7 @@ declare module "deflorta/story" {
     randInt,
     label,
     jump,
+    end,
     call,
     history,
     inGame,

@@ -297,6 +297,7 @@ fn story_lifecycle_timers_and_active_translations_regressions() {
     check_checkpoint_cancellation(&mut host);
     check_modal_progression(&mut host);
     check_active_translations(&mut host);
+    check_speaker_interactions(&mut host);
     drop(host);
     std::fs::remove_dir_all(directory).unwrap();
 }
@@ -468,6 +469,38 @@ fn check_active_translations(host: &mut ScriptHost) {
     let commands = runtime_key(host, "source");
     assert!(tree_text(committed_tree(&commands)).contains("Question"));
     assert_eq!(runtime_state(host)["input"], "Bob");
+}
+
+fn check_speaker_interactions(host: &mut ScriptHost) {
+    runtime_key(host, "source");
+    let commands = runtime_key(host, "speaker");
+    let tree = committed_tree(&commands);
+    assert!(tree_text(tree).contains("Guide"));
+    assert_eq!(runtime_state(host)["who"], "Guide");
+    let choice = keyed_node(tree, "choice-0").unwrap().on_click.unwrap();
+    host.dispatch(&Event::Click {
+        handler: Some(choice),
+        button: "left",
+        revealing: false,
+    })
+    .unwrap();
+    let commands = ScriptHost::take_commands();
+    let tree = committed_tree(&commands);
+    assert!(tree_text(tree).contains("Guide"));
+    let state = runtime_state(host);
+    assert_eq!(state["choice"], "left");
+    assert_eq!(state["inputWho"], "Guide");
+
+    let submit = keyed_node(tree, "answer").unwrap().on_submit.unwrap();
+    host.dispatch(&Event::Handler {
+        handler: submit,
+        value: Some(HandlerValue::Text("Bob".into())),
+    })
+    .unwrap();
+    drop(ScriptHost::take_commands());
+    let state = runtime_state(host);
+    assert_eq!(state["inGame"], false);
+    assert_eq!(state["afterEnd"], false);
 }
 
 fn voices() -> Vec<String> {

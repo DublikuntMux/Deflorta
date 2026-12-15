@@ -1,5 +1,5 @@
 import {
-  _, actions, advance, at, center, config, configure, endGame, FILL, inGame, keymap,
+  _, actions, advance, at, center, character, config, configure, defaults, end, endGame, FILL, inGame, keymap,
   label, left, loadGame, menu, music, newGame, offscreenleft, offscreenright, right,
   nvlClear, nvlNarrator, on, persistent, prefs, prompt, saveGame, saveInfo, savePrefs,
   rollback, say, setLanguage, sound, store, theme, toggleSkip, translations, truecenter,
@@ -22,6 +22,16 @@ for (const object of [store, persistent, prefs, theme, keymap, actions, config, 
     throw new Error("customizable engine state was frozen");
   delete object._freezeProbe;
 }
+
+const counters = defaults({ visits: 0 });
+if (counters !== store || store.visits !== 0) throw new Error("defaults must return the store");
+if (defaults({ mood: "calm" }) !== store || store.mood !== "calm")
+  throw new Error("a second defaults() must add its keys");
+let duplicateDefault = false;
+try { defaults({ visits: 1 }); } catch { duplicateDefault = true; }
+if (!duplicateDefault || store.visits !== 0) throw new Error("duplicate store default accepted");
+
+const guide = character("Guide", { color: "#ff8800" });
 
 translations("uk", { Hello: "Привіт", Question: "Питання", Left: "Ліворуч", Right: "Праворуч", Wait: "Wait{nw}" });
 setLanguage("uk");
@@ -70,6 +80,12 @@ label("input", async () => {
   store.answer = await prompt("Question", { default: "Alice" });
   await say("first");
 });
+label("speaker", async () => {
+  store.choice = await guide.menu("Question", [{ label: "Left", action: "left" }]);
+  store.answer = await guide.prompt("Question", { default: "Alice" });
+  end();
+  store.afterEnd = true;
+});
 label("noWait", async () => {
   await say("Hello{nw}");
   store.finished = true;
@@ -97,7 +113,7 @@ on("quit", () => {
 
 function action(key) {
   switch (key) {
-    case "start": case "translated": case "choices": case "choicesNoPrompt": case "nvlChoices": case "input": case "noWait": case "repeated": case "translatedNoWait":
+    case "start": case "translated": case "choices": case "choicesNoPrompt": case "nvlChoices": case "input": case "speaker": case "noWait": case "repeated": case "translatedNoWait":
       newGame(key);
       break;
     case "auto": prefs.autoForward = true; savePrefs(); break;
@@ -123,6 +139,9 @@ function action(key) {
       const state = JSON.stringify({
         line: screenProps("say")?.what ?? null,
         input: screenProps("input")?.value ?? null,
+        who: screenProps("say")?.who?.name ?? null,
+        inputWho: screenProps("input")?.who?.name ?? null,
+        afterEnd: !!store.afterEnd,
         choice: store.choice ?? null,
         first: !!store.first, second: !!store.second,
         finished: !!store.finished, repeated: !!store.repeated,
@@ -137,7 +156,7 @@ function action(key) {
 
 // Keep test controls above modal screens and outside game-state replacement.
 // This exercises the normal native key-routing path without bypassing modals.
-const keys = ["start", "translated", "choices", "choicesNoPrompt", "nvlChoices", "input", "noWait", "repeated", "translatedNoWait",
+const keys = ["start", "translated", "choices", "choicesNoPrompt", "nvlChoices", "input", "speaker", "noWait", "repeated", "translatedNoWait",
   "auto", "stop-auto", "skip", "stop-skip", "advance-test", "rollback-test",
   "save", "load", "end", "error-test", "uk", "source", "game_menu", "history",
   "confirm", "close-game_menu", "close-history", "close-confirm", "prepare-quit", "quit-test", "state"];

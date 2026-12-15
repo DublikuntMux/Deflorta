@@ -32,17 +32,24 @@ Story flow and state
      - Narration or dialogue, optionally with a voice recording.
    * - ``character(name, { color, nvl })``
      - Create a speaker callable with a string or a tagged template.
+       ``eileen.menu(...)`` and ``eileen.prompt(...)`` take the same
+       arguments as ``menu`` and ``prompt`` and show the character as the
+       speaker of the question.
+   * - ``end()``
+     - End the story and return to the main menu, as when the last label
+       finishes. Like ``jump``, it does not return.
    * - ``voice(file)``
      - Associate a recording with the next dialogue line.
    * - ``nvlNarrator``, ``nvlClear()``
      - Narrate in full-screen accumulating NVL mode, or clear its page.
        A character can use ``{ nvl: true }`` too.
-   * - ``await menu(prompt?, choices, { nvl })``
+   * - ``await menu(prompt?, choices, { nvl, who })``
      - Choices must be objects with ``label`` and ``action`` fields. The
-       selected choice's ``action`` is returned. An optional ``if`` field
-       controls whether a choice is visible. While the NVL page has lines,
-       the prompt and choices appear on it; ``nvl`` overrides this.
-   * - ``await prompt(question, { default, maxLength, allowEmpty })``
+       selected choice's ``action`` is returned, typed as the union of the
+       literal actions. An optional ``if`` field controls whether a choice is
+       visible. While the NVL page has lines, the prompt and choices appear on
+       it; ``nvl`` overrides this. ``who`` names the prompt's speaker.
+   * - ``await prompt(question, { default, maxLength, allowEmpty, who })``
      - Ask for text input and return the trimmed answer.
    * - ``await pause(seconds?)``
      - Wait for time, or for a click if no time is given.
@@ -53,6 +60,10 @@ Story flow and state
        a checkpoint with ``resolve(value)``; recorded values replay on load.
    * - ``store``, ``defaults({...})``
      - JSON-serializable story state and defaults for a new game.
+       ``defaults`` returns ``store`` typed by the declared values, so
+       ``const store = defaults({ trust: 0 })`` gives checked access. A JSDoc
+       ``@type`` on that constant declares unions such as ``string | null``.
+       Call it as often as needed; declaring a key twice throws.
    * - ``persistent``, ``savePersistent()``
      - Data shared by all playthroughs and its explicit save operation.
    * - ``random()``, ``randInt(min, max)``

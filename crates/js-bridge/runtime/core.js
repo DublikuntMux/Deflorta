@@ -38,8 +38,10 @@ export const config = {
 
 export function configure(options) {
   const next = { ...config, ...options };
-  if (next.discord != null &&
-      (typeof next.discord !== "object" || Array.isArray(next.discord))) {
+  if (
+    next.discord != null &&
+    (typeof next.discord !== "object" || Array.isArray(next.discord))
+  ) {
     throw new TypeError("Discord configuration must be an object or null");
   }
   native.app.configure(next);
@@ -48,7 +50,11 @@ export function configure(options) {
 
 export const discord = Object.freeze({
   setActivity(activity) {
-    if (activity === null || typeof activity !== "object" || Array.isArray(activity)) {
+    if (
+      activity === null ||
+      typeof activity !== "object" ||
+      Array.isArray(activity)
+    ) {
       throw new TypeError("Discord activity must be an object");
     }
     native.discord.setActivity(activity);
@@ -124,20 +130,21 @@ export function readText(path) {
   return native.files.readText(path);
 }
 
+// Listener lists are replaced, never mutated, so emitting iterates a stable
+// snapshot without copying it when a listener subscribes or unsubscribes.
 const listeners = new Map();
 
 export function on(type, fn) {
-  if (!listeners.has(type)) listeners.set(type, []);
-  listeners.get(type).push(fn);
+  listeners.set(type, [...(listeners.get(type) ?? []), fn]);
   return () => {
     const list = listeners.get(type);
     const i = list.indexOf(fn);
-    if (i >= 0) list.splice(i, 1);
+    if (i >= 0) listeners.set(type, list.toSpliced(i, 1));
   };
 }
 
 export function emit(type, event) {
-  for (const fn of [...(listeners.get(type) ?? [])]) {
+  for (const fn of listeners.get(type) ?? []) {
     try {
       if (fn(event) === true) return true;
     } catch (e) {

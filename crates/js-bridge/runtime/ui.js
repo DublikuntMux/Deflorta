@@ -186,7 +186,18 @@ export function Pressable({
 }
 
 // Native element constructors use no hooks; the renderer calls them directly.
-for (const fn of [View, Grid, ScrollView, Text, RichText, Image, Video, Slider, TextInput, Pressable]) {
+for (const fn of [
+  View,
+  Grid,
+  ScrollView,
+  Text,
+  RichText,
+  Image,
+  Video,
+  Slider,
+  TextInput,
+  Pressable,
+]) {
   hostComponent(fn);
 }
 
@@ -354,7 +365,9 @@ function compact(node, previous, replaced) {
       const child = children[i];
       // Native node identity: the key, or the position of an unkeyed child.
       const id = child.key ?? i;
-      const earlier = previous && (previous.ids[i] === id ? previous.records[i] : find(previous, id));
+      const earlier =
+        previous &&
+        (previous.ids[i] === id ? previous.records[i] : find(previous, id));
       const result = compact(child, earlier, replaced);
       ids.push(id);
       records.push(result.record);
@@ -370,7 +383,8 @@ function compact(node, previous, replaced) {
   }
   node.children = children;
   const record = { sig, ids, records, index: null, node, clean };
-  if (same && key != null) return { node: { key, unchanged: true }, record, same };
+  if (same && key != null)
+    return { node: { key, unchanged: true }, record, same };
   return { node, record, same: false };
 }
 
@@ -453,7 +467,10 @@ onFlush(() => {
       );
       record = compacted.record;
       if (base) {
-        generation = native.ui.commit(compacted.node, { ...options, base: base.generation });
+        generation = native.ui.commit(compacted.node, {
+          ...options,
+          base: base.generation,
+        });
       }
     } finally {
       // Components may return these nodes again, so they must stay complete.
