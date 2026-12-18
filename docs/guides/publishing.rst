@@ -58,9 +58,12 @@ with ``--level N``. The archive supports direct reads and seeks, so movies
 and audio stream without unpacking the game. See
 :doc:`../reference/archive-format` for the format.
 
-Tooling files and ``build/``, ``dist/``, and ``node_modules/`` directories are
-excluded from game assets. Project symlinks are rejected. Import limitations
-and asset paths are documented in :doc:`../reference/assets`.
+The archive includes assets from ``images/``, ``audio/``, ``movies/``,
+``fonts/``, and ``tl/``, along with eligible files at the project root. Other
+top-level folders such as ``raw/`` are skipped. Static script imports can
+still resolve from any project folder. Tooling files are excluded, and
+project symlinks are rejected. See :doc:`../reference/assets` for import
+limitations and asset paths.
 
 Create a player distribution
 ----------------------------

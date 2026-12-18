@@ -172,6 +172,8 @@ fn launcher_runtime_dependencies_exclude_script_compilers() {
 #[test]
 fn bundle_and_publish_transcode_media_without_changing_asset_paths_or_sources() {
     let project = Project::new();
+    project.write("raw/draft.png", "unprocessed source");
+    project.write("reference/images/notes.txt", "production notes");
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (paths, source) = prepare_media_sources(&project, &root);
     let originals: Vec<_> = paths
@@ -196,6 +198,8 @@ fn bundle_and_publish_transcode_media_without_changing_asset_paths_or_sources() 
             "dist/test/game.dm"
         });
         let files = GameFiles::open(&archive).unwrap();
+        assert!(!files.exists("raw/draft.png"));
+        assert!(!files.exists("reference/images/notes.txt"));
         verify_media_cache(&project, &files, &paths);
         for path in ["images/portrait.PNG", "images/portrait.webp"] {
             let bytes = files.read(path).unwrap();

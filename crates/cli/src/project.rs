@@ -7,8 +7,7 @@ use oxc::allocator::Allocator;
 
 use crate::graph::{Graph, builtin_exports};
 
-pub const OUTPUT_DIRS: &[&str] = &["build", "dist", "node_modules"];
-
+const ASSET_DIRS: &[&str] = &["images", "audio", "movies", "fonts", "tl"];
 const SOURCE_EXTENSIONS: &[&str] = &["js", "jsx", "mjs", "cjs", "ts", "mts", "cts", "map"];
 const TOOLING_FILES: &[&str] = &[
     "jsconfig.json",
@@ -112,7 +111,7 @@ fn is_shipped(name: &str, is_dir: bool, at_root: bool) -> bool {
         return false;
     }
     if is_dir {
-        return !(at_root && OUTPUT_DIRS.contains(&name));
+        return !at_root || ASSET_DIRS.contains(&name);
     }
     let extension = Path::new(name).extension().and_then(|e| e.to_str());
     !(TOOLING_FILES.contains(&name)
